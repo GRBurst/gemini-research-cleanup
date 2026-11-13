@@ -1,6 +1,8 @@
 // The command line: run(argv, io) -> exit status. io carries cwd and the two
 // output sinks so that tests need no child process for the pure parts.
 
+import { apply } from "./apply.mjs";
+
 export const USAGE = `usage: gdr-clean <command> [options] <file.md>...
 
 commands:
@@ -9,7 +11,7 @@ commands:
 
 exit status: 0 done, 1 refused, 2 usage error`;
 
-const COMMANDS = {};
+const COMMANDS = { apply };
 
 export async function run(argv, io) {
   const [command] = argv;
