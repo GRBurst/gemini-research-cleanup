@@ -2,6 +2,7 @@
 // output sinks so that tests need no child process for the pure parts.
 
 import { apply } from "./apply.mjs";
+import { extract } from "./extract.mjs";
 
 export const USAGE = `usage: gdr-clean <command> [options] <file.md>...
 
@@ -11,7 +12,7 @@ commands:
 
 exit status: 0 done, 1 refused, 2 usage error`;
 
-const COMMANDS = { apply };
+const COMMANDS = { extract, apply };
 
 export async function run(argv, io) {
   const [command] = argv;

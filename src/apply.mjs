@@ -53,11 +53,14 @@ export async function apply(argv, io) {
     const workDir = workDirOf(f, io.cwd, opts.workDir);
     const overrides = loadJson(sidecarPath(workDir, stem, ".overrides.json"));
     if (!overrides.ok) return usage(io, overrides.message);
+    const math = loadJson(sidecarPath(workDir, stem, ".math.json"));
+    if (!math.ok) return usage(io, math.message);
     const result = cleanDocument(readFileSync(path, "utf8"), {
       noRefs: opts.noRefs,
       citeStyle: opts.citeStyle,
       keep: [...config.keep, ...(opts.keep ?? [])],
       overrides: overrides.value,
+      math: math.value,
     });
     if (!result.ok) {
       io.stderr(`gdr-clean: ${f}: ${result.message}\n`);

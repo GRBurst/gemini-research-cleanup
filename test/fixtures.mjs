@@ -1,5 +1,6 @@
 // Synthetic Deep Research exports for the tests. Never real report text.
-import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { deflateSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -45,3 +46,54 @@ export const FIXTURES = [
   ["crlf", rawDoc("# **Title**\n\nLine  \nnext\n", { eol: "\r\n", refs: ["One", "Two"] }), {}],
   ["no-refs", "# **Title**\n\nText\\: here\\.\n", { noRefs: true }],
 ];
+
+function crc32(buf) {
+  let c;
+  let crc = ~0;
+  for (const byte of buf) {
+    c = (crc ^ byte) & 0xff;
+    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return ~crc >>> 0;
+}
+
+/** A valid grey PNG of w x h pixels; `shade` varies the bytes. */
+export function png(w = 4, h = 3, shade = 200) {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 0; // grey
+  const rows = Buffer.concat(Array.from({ length: h }, () => Buffer.concat([Buffer.from([0]), Buffer.alloc(w, shade)])));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/** `[imageN]: <data:image/png;base64,...>` definitions for images 1..n. */
+export const imageDefs = (n) =>
+  Array.from({ length: n }, (_, i) => `[image${i + 1}]: <data:image/png;base64,${png(4 + i, 3, 100 + i).toString("base64")}>`);
+
+/** A shim `magick` (a shell script) that logs one argument per line and writes its last argument. */
+export function magickShim(dir) {
+  const bin = join(dir, "bin");
+  write(
+    bin,
+    "magick",
+    `#!/bin/sh\nprintf '%s\\n' "$@" > ${JSON.stringify(join(dir, "magick.log"))}\nfor last; do :; done\nprintf SHEET > "$last"\n`,
+  );
+  chmodSync(join(bin, "magick"), 0o755);
+  return bin;
+}

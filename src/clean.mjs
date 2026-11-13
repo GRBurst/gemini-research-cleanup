@@ -3,6 +3,7 @@ import { normalizeEol, unescapeBody, debold, collapseBlanks, escapeDollars } fro
 import { splitReferences, refDef, WORKS_CITED_RAW } from "./refs.mjs";
 import { citeBody, finalize } from "./cite.mjs";
 import { keepSet } from "./keep.mjs";
+import { parseImages, substituteImages, restoreFormulas } from "./images.mjs";
 
 // What only a raw export has: image references and definitions, the bold heading.
 const RAW_MARKERS = [/!\[\]\[image\d+\]/, /^\[image\d+\]:/m, WORKS_CITED_RAW];
@@ -19,7 +20,12 @@ const refuse = (code, message) => ({ ok: false, code, message });
 export function cleanDocument(raw, opts = {}) {
   const text = normalizeEol(raw);
   if (alreadyClean(text)) return { ok: true, skipped: "already-clean", output: raw };
-  const split = splitReferences(text);
+  if (/[\uE000-\uE007]/.test(text)) return refuse("private-use", "the text holds private-use characters (U+E000 to U+E007), which the tool uses internally");
+  const imgs = parseImages(text);
+  if (!imgs.ok) return imgs;
+  const subst = substituteImages(imgs.text, imgs.uses, opts.math);
+  if (!subst.ok) return subst;
+  const split = splitReferences(subst.text);
   if (!split.ok) return split;
   if (split.refs === null && !opts.noRefs) {
     return refuse("no-refs", "no reference list (`#### **Works cited**`); rerun with --no-refs to clean the escapes and headings only");
@@ -53,11 +59,13 @@ export function cleanDocument(raw, opts = {}) {
   const defs = (split.refs ?? []).map((r) => overridden(refDef(r)));
   const stale = overrides.filter((_, i) => matches[i] === 0).map(([from]) => JSON.stringify(from));
   if (stale.length) return refuse("stale-override", `overrides that match nothing (the overrides file is stale): ${stale.join(", ")}`);
-  const report = { cite, converted, ambiguous, overrides: overrides.map(([from, to], i) => ({ from, to, matches: matches[i] })) };
+  const formulas = (s) => restoreFormulas(s, subst.values);
+  const withContext = (items) => items.map((i) => (i.context === undefined ? i : { ...i, context: formulas(i.context) }));
+  const report = { cite, converted: withContext(converted), ambiguous: withContext(ambiguous), overrides: overrides.map(([from, to], i) => ({ from, to, matches: matches[i] })) };
   if (split.refs === null) {
-    const output = `${head}\n`;
+    const output = formulas(`${head}\n`);
     // no markers and no list: a file the rules leave unchanged is clean already
     return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output, report };
   }
-  return { ok: true, output: `${head}\n\n## Works cited\n\n${defs.join("\n")}\n`, report };
+  return { ok: true, output: formulas(`${head}\n\n## Works cited\n\n${defs.join("\n")}\n`), report };
 }
