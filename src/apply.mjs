@@ -1,10 +1,11 @@
 // `gdr-clean apply`: read, clean, write.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { slugify } from "./text.mjs";
+import { normalizeEol, slugify } from "./text.mjs";
 import { parseArgs } from "./args.mjs";
 import { cleanDocument } from "./clean.mjs";
 import { formatReport } from "./report.mjs";
+import { unifiedDiff } from "./diff.mjs";
 import { loadJson, sidecarPath, stemOf, workDirOf } from "./sidecars.mjs";
 
 const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs"];
@@ -23,6 +24,14 @@ function loadConfig(dir) {
   } catch (e) {
     return { ok: false, message: `${path}: ${e.message}` };
   }
+}
+
+/** Where the cleaned text goes; null when nowhere (--dry-run wins over every other choice). */
+function targetOf(opts, file, path, cwd) {
+  if (opts.dryRun) return null;
+  if (opts.out) return resolve(cwd, opts.out);
+  if (opts.outDir) return join(resolve(cwd, opts.outDir), `${slugify(basename(file, extname(file)))}.md`);
+  return opts.inPlace ? path : null;
 }
 
 const usage = (io, message) => {
@@ -57,7 +66,8 @@ export async function apply(argv, io) {
     if (!overrides.ok) return usage(io, overrides.message);
     const math = loadJson(sidecarPath(workDir, stem, ".math.json"));
     if (!math.ok) return usage(io, math.message);
-    const result = cleanDocument(readFileSync(path, "utf8"), {
+    const raw = readFileSync(path, "utf8");
+    const result = cleanDocument(raw, {
       noRefs: opts.noRefs,
       citeStyle: opts.citeStyle,
       keep: [...config.keep, ...(opts.keep ?? [])],
@@ -76,14 +86,12 @@ export async function apply(argv, io) {
     } else {
       io.stdout(formatReport(f, result.report));
       reports.push({ file: f, ...result.report });
+      if (opts.dryRun) {
+        const diff = unifiedDiff(normalizeEol(raw), result.output);
+        io.stdout(diff === "" ? "no changes\n" : `--- ${f}\n+++ ${f} (cleaned)\n${diff}`);
+      }
     }
-    const target = opts.out
-      ? resolve(io.cwd, opts.out)
-      : opts.outDir
-        ? join(resolve(io.cwd, opts.outDir), `${slugify(basename(f, extname(f)))}.md`)
-        : opts.inPlace
-          ? path
-          : null;
+    const target = targetOf(opts, f, path, io.cwd);
     if (target) {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, result.output);
