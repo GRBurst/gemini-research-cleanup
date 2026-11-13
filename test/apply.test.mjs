@@ -149,3 +149,16 @@ test("cli.apply.cite-options: --cite-style, --keep and gdr-clean.json next to th
   assert.equal(bad.status, 2);
   assert.ok(bad.stderr.includes("--cite-style"), bad.stderr);
 });
+
+test("cli.apply.overrides: <stem>.overrides.json next to the input, or in --work-dir; stale ones refuse", () => {
+  const d = scratch();
+  const f = write(d, "My Report.md", rawDoc("Under Apache 2.014 terms.\n", { refs: Array.from({ length: 20 }, (_, i) => `R${i}`) }));
+  write(d, "my-report.overrides.json", JSON.stringify({ "Apache 2.014 ": "Apache 2.0[^14] " }));
+  const out = join(d, "o.md");
+  assert.equal(runCli(["apply", f, "-o", out]).status, 0);
+  assert.ok(read(out).startsWith("Under Apache 2.0[^14] terms.\n"), read(out));
+  write(d, "w/my-report.overrides.json", JSON.stringify({ "gone": "x" }));
+  const stale = runCli(["apply", f, "-o", out, "--work-dir", join(d, "w")]);
+  assert.equal(stale.status, 1);
+  assert.ok(stale.stderr.includes("gone"), stale.stderr);
+});

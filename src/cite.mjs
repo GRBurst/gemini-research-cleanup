@@ -19,6 +19,8 @@ const END = String.raw`(?=[,.;:!?)\]]?(?: |\||$))`;
 const WORD_RE = new RegExp(String.raw`(?<=[A-Za-z)%*\uE001])(\d{1,3})${END}`, "gm");
 const TAG_RE = new RegExp(String.raw`(\\?\[)([^\][\\\n]{1,80}?)(\\?\])(\d{1,3})${END}`, "gm");
 const BUILTIN_TAGS = new Set(["peer-reviewed", "preprint", "vendor or practitioner blog"]);
+// "Apache 2.014": a version number that may have swallowed a citation
+const DECIMAL_RE = /(?<=[A-Za-z][\w-]* )(\d+)\.(\d{2,3})(?=[,.;:)]?(?: |\||$))/gm;
 const CITE_TAG_RE = /( ?)\\?\[cite: ?(\d{1,3}(?:, ?\d{1,3})*)\\?\]/g;
 
 // spans the pass must never look into: code fences, inline code, URLs
@@ -61,9 +63,23 @@ export function citeBody(text, ctx) {
   const inRange = (digits) => digits[0] !== "0" && Number(digits) >= 1 && Number(digits) <= nrefs;
   const { masked, restore } = protect(text);
   const converted = [];
+  const ambiguous = [];
   const context = (s, offset, len) => restore(s.slice(Math.max(0, offset - 25), offset + len + 5));
   const record = (kind, digits, offset, s, len = digits.length, extra = {}) =>
     converted.push({ n: Number(digits), kind, line: lineOf(s, offset), context: show(context(s, offset, len)), ...extra });
+
+  for (const m of masked.matchAll(DECIMAL_RE)) {
+    const [, int, frac] = m;
+    const splits = [];
+    for (let j = 1; j < frac.length; j++) {
+      const cite = frac.slice(frac.length - j);
+      if (inRange(cite)) splits.push(`${int}.${frac.slice(0, frac.length - j)}+${cite}`);
+    }
+    if (splits.length) {
+      const token = `${int}.${frac}`;
+      ambiguous.push({ kind: "decimal", line: lineOf(masked, m.index), token, splits, context: show(context(masked, m.index, token.length)) });
+    }
+  }
 
   let out = masked.replace(CITE_TAG_RE, (m, space, list, offset, s) => {
     const ids = list.split(/, ?/);
@@ -93,10 +109,15 @@ export function citeBody(text, ctx) {
     out = out.replace(WORD_RE, (m, digits, offset, s) => {
       if (!inRange(digits) || keep.has(wordOf(offset, digits, s))) return m;
       record("word", digits, offset, s);
+      const prefix = /[A-Za-z0-9]*$/.exec(s.slice(Math.max(0, offset - 40), offset))[0];
+      if (/^[A-Z]/.test(prefix) || /\d/.test(prefix)) {
+        ambiguous.push({ kind: "name-like", line: lineOf(s, offset), token: prefix + digits, context: show(context(s, offset, digits.length)) });
+      }
       return mark(digits);
     });
   }
-  return { text: restore(out), converted, style: { requested: style, used } };
+  ambiguous.sort((a, b) => a.line - b.line);
+  return { text: restore(out), converted, ambiguous, style: { requested: style, used } };
 }
 
 /** Markers to `[^n]`. */

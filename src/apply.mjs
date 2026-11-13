@@ -1,9 +1,10 @@
 // `gdr-clean apply`: read, clean, write.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { slugify } from "./text.mjs";
 import { parseArgs } from "./args.mjs";
 import { cleanDocument } from "./clean.mjs";
-import { slugify } from "./text.mjs";
+import { loadJson, sidecarPath, stemOf, workDirOf } from "./sidecars.mjs";
 
 const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs"];
 
@@ -48,10 +49,15 @@ export async function apply(argv, io) {
     const path = resolve(io.cwd, f);
     const config = loadConfig(dirname(path));
     if (!config.ok) return usage(io, config.message);
+    const stem = stemOf(f);
+    const workDir = workDirOf(f, io.cwd, opts.workDir);
+    const overrides = loadJson(sidecarPath(workDir, stem, ".overrides.json"));
+    if (!overrides.ok) return usage(io, overrides.message);
     const result = cleanDocument(readFileSync(path, "utf8"), {
       noRefs: opts.noRefs,
       citeStyle: opts.citeStyle,
       keep: [...config.keep, ...(opts.keep ?? [])],
+      overrides: overrides.value,
     });
     if (!result.ok) {
       io.stderr(`gdr-clean: ${f}: ${result.message}\n`);

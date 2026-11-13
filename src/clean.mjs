@@ -24,23 +24,40 @@ export function cleanDocument(raw, opts = {}) {
   if (split.refs === null && !opts.noRefs) {
     return refuse("no-refs", "no reference list (`#### **Works cited**`); rerun with --no-refs to clean the escapes and headings only");
   }
-  let body = unescapeBody(split.body);
+  const overrides = Object.entries(opts.overrides ?? {});
+  if (overrides.some(([from]) => from === "")) return refuse("empty-override", "an override with an empty key");
+  const matches = overrides.map(() => 0);
+  const overridden = (s) => {
+    overrides.forEach(([from, to], i) => {
+      const parts = s.split(from);
+      matches[i] += parts.length - 1;
+      s = parts.join(to);
+    });
+    return s;
+  };
+
+  let body = overridden(unescapeBody(split.body));
   body = collapseBlanks(debold(body));
   body = escapeDollars(body);
   let converted = [];
+  let ambiguous = [];
   let cite = { requested: opts.citeStyle ?? "auto", used: "none" };
   if (split.refs !== null) {
     const cited = citeBody(body, { nrefs: split.refs.length, style: opts.citeStyle, keep: keepSet(opts.keep) });
     body = finalize(cited.text);
     converted = cited.converted;
+    ambiguous = cited.ambiguous;
     cite = cited.style;
   }
   const head = body.trimEnd();
+  const defs = (split.refs ?? []).map((r) => overridden(refDef(r)));
+  const stale = overrides.filter((_, i) => matches[i] === 0).map(([from]) => JSON.stringify(from));
+  if (stale.length) return refuse("stale-override", `overrides that match nothing (the overrides file is stale): ${stale.join(", ")}`);
+  const report = { cite, converted, ambiguous, overrides: overrides.map(([from, to], i) => ({ from, to, matches: matches[i] })) };
   if (split.refs === null) {
     const output = `${head}\n`;
     // no markers and no list: a file the rules leave unchanged is clean already
-    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output, report: { cite, converted } };
+    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output, report };
   }
-  const defs = split.refs.map(refDef).join("\n");
-  return { ok: true, output: `${head}\n\n## Works cited\n\n${defs}\n`, report: { cite, converted } };
+  return { ok: true, output: `${head}\n\n## Works cited\n\n${defs.join("\n")}\n`, report };
 }

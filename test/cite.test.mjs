@@ -91,3 +91,63 @@ test("cite.keep: --keep extends the list, and a token matches as a whole", () =>
   assert.equal(cited("Zorbo3 now\n", { keep: ["Zorbo3"] }), "Zorbo3 now\n");
   assert.equal(cited("MyQwen3 now\n"), "MyQwen[^3] now\n");
 });
+
+const report = (text, { n = 20, ...opts } = {}) => {
+  const r = cleanDocument(rawDoc(text, { refs: titles(n) }), opts);
+  assert.ok(r.ok, r.message);
+  return r;
+};
+
+test("cite.decimal-ambiguous: a decimal with more digits is never split, but listed with its splits", () => {
+  const r = report("intro\nLicensed under Apache 2.014 terms and Terminal-Bench 2.16.\n");
+  assert.ok(r.output.includes("Apache 2.014 terms and Terminal-Bench 2.16."), r.output);
+  const dec = r.report.ambiguous.filter((a) => a.kind === "decimal");
+  assert.deepEqual(
+    dec.map((a) => [a.line, a.token, a.splits]),
+    [
+      [2, "2.014", ["2.01+4", "2.0+14"]],
+      [2, "2.16", ["2.1+6"]],
+    ],
+  );
+  assert.ok(dec[0].context.includes("Apache 2.014"), dec[0].context);
+});
+
+test("cite.decimal-ambiguous: no valid split or no word before it: not listed", () => {
+  const r = report("Opus 4.83 and p = 0.915 and cost $0.0675 ok\n", { n: 2 });
+  assert.deepEqual(r.report.ambiguous.filter((a) => a.kind === "decimal"), []);
+});
+
+test("cite.name-like: a capitalised or digit-holding word is converted and listed", () => {
+  const r = report("a\nZorbo3 and Yes5 | and H2O3 and models4 and cost)6 end\n");
+  assert.ok(r.output.includes("Zorbo[^3] and Yes[^5] | and H2O[^3] and models[^4] and cost)[^6] end"), r.output);
+  const names = r.report.ambiguous.filter((a) => a.kind === "name-like");
+  assert.deepEqual(
+    names.map((a) => [a.line, a.token]),
+    [
+      [2, "Zorbo3"],
+      [2, "Yes5"],
+      [2, "H2O3"],
+    ],
+  );
+  assert.ok(names[0].context.includes("Zorbo"), names[0].context);
+});
+
+test("cite.overrides: literal text is replaced before the pass; the file is reported", () => {
+  const r = report("Under Apache 2.014 terms and Zorbo3.\n", { overrides: { "Apache 2.014 ": "Apache 2.0[^14] " } });
+  assert.ok(r.output.startsWith("Under Apache 2.0[^14] terms and Zorbo[^3].\n"), r.output);
+  assert.deepEqual(r.report.overrides, [{ from: "Apache 2.014 ", to: "Apache 2.0[^14] ", matches: 1 }]);
+  assert.deepEqual(r.report.ambiguous.filter((a) => a.kind === "decimal"), []);
+});
+
+test("cite.overrides: also apply to the [^n]: lines, and may redact", () => {
+  const r = report("a secret here\n", { n: 3, overrides: { Ref2: "Ref two", secret: "[removed]" } });
+  assert.ok(r.output.startsWith("a [removed] here\n"), r.output);
+  assert.ok(r.output.includes("[^2]: Ref two, <https://e2.invalid/p>\n"), r.output);
+});
+
+test("cite.overrides: a key that matches nothing is a refusal naming it", () => {
+  const r = cleanDocument(rawDoc("text\n"), { overrides: { "no such text": "x" } });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "stale-override");
+  assert.ok(r.message.includes("no such text"), r.message);
+});
