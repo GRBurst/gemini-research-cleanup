@@ -4,6 +4,7 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { slugify } from "./text.mjs";
 import { parseArgs } from "./args.mjs";
 import { cleanDocument } from "./clean.mjs";
+import { formatReport } from "./report.mjs";
 import { loadJson, sidecarPath, stemOf, workDirOf } from "./sidecars.mjs";
 
 const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs"];
@@ -45,6 +46,7 @@ export async function apply(argv, io) {
     if (!existsSync(resolve(io.cwd, f))) return usage(io, `no such file: ${f}`);
   }
   let status = 0;
+  const reports = [];
   for (const f of files) {
     const path = resolve(io.cwd, f);
     const config = loadConfig(dirname(path));
@@ -64,10 +66,17 @@ export async function apply(argv, io) {
     });
     if (!result.ok) {
       io.stderr(`gdr-clean: ${f}: ${result.message}\n`);
+      reports.push({ file: f, refused: { code: result.code, message: result.message } });
       status = 1;
       continue;
     }
-    if (result.skipped) io.stdout(`${f}: already clean\n`);
+    if (result.skipped) {
+      io.stdout(`${f}: already clean\n`);
+      reports.push({ file: f, skipped: result.skipped });
+    } else {
+      io.stdout(formatReport(f, result.report));
+      reports.push({ file: f, ...result.report });
+    }
     const target = opts.out
       ? resolve(io.cwd, opts.out)
       : opts.outDir
@@ -79,6 +88,11 @@ export async function apply(argv, io) {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, result.output);
     }
+  }
+  if (opts.report) {
+    const target = resolve(io.cwd, opts.report);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, `${JSON.stringify(reports, null, 2)}\n`);
   }
   return status;
 }

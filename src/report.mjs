@@ -1,0 +1,32 @@
+// How a report reads on the terminal. The JSON written by --report is the report object itself.
+
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * @param {string} file the input as the user gave it
+ * @param {object} r report from cleanDocument
+ * @returns {string} lines, ending in a newline
+ */
+export function formatReport(file, r) {
+  const lines = [];
+  if (r.noRefs) {
+    lines.push(`${file}: no reference list (--no-refs): escapes and headings only`);
+  } else {
+    const uncited = r.uncited.length ? ` (${r.uncited.join(", ")})` : "";
+    lines.push(`${file}: ${plural(r.references, "reference")}, ${r.cited.length} cited, ${r.uncited.length} uncited${uncited}`);
+    lines.push(`  cite style: ${r.cite.used} (requested ${r.cite.requested}), ${r.converted.length} converted`);
+  }
+  lines.push(`  ambiguous: ${r.ambiguous.length}`);
+  for (const a of r.ambiguous) {
+    const splits = a.splits ? ` (splits: ${a.splits.join(", ")})` : "";
+    lines.push(`    line ${a.line} ${a.kind} ${a.token}${splits}: ${a.context}`);
+  }
+  lines.push(`  overrides: ${r.overrides.length}`);
+  for (const o of r.overrides) lines.push(`    ${JSON.stringify(o.from)} -> ${JSON.stringify(o.to)} (${plural(o.matches, "match", "matches")})`);
+  lines.push(`  remaining glued digits: ${r.glued.length}`);
+  for (const g of r.glued) lines.push(`    line ${g.line}: ${g.context}  ⟨${g.token}⟩`);
+  lines.push(`  lint: ${r.lint.length}`);
+  for (const l of r.lint) lines.push(`    line ${l.line}: ${l.kind}: ${l.text}`);
+  lines.push(`  prose check: ${r.noRefs ? "not applicable (no citations added)" : "ok"}`);
+  return `${lines.join("\n")}\n`;
+}

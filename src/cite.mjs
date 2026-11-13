@@ -56,7 +56,7 @@ const show = (s) =>
 /**
  * @param {string} text body after the escape rules (formulas are placeholders)
  * @param {{nrefs: number, style?: string, keep?: Set<string>}} ctx
- * @returns {{text: string, converted: object[], style: {requested: string, used: string}}}
+ * @returns {{text: string, reference: string, converted: object[], ambiguous: object[], style: {requested: string, used: string}}}
  */
 export function citeBody(text, ctx) {
   const { nrefs, style = "auto", keep = new Set() } = ctx;
@@ -88,6 +88,9 @@ export function citeBody(text, ctx) {
     return ids.map(tagMark).join("");
   });
 
+  // what the text must read as once every marker is undone (the prose check compares against it)
+  const reference = restore(masked.replace(CITE_TAG_RE, (m, space, list) => (list.split(/, ?/).every(inRange) ? "" : m)));
+
   // a bracket text is a claim tag when built in or followed by glued digits at least twice
   const tagCounts = new Map();
   for (const m of out.matchAll(TAG_RE)) tagCounts.set(m[2].toLowerCase(), (tagCounts.get(m[2].toLowerCase()) ?? 0) + 1);
@@ -117,7 +120,7 @@ export function citeBody(text, ctx) {
     });
   }
   ambiguous.sort((a, b) => a.line - b.line);
-  return { text: restore(out), converted, ambiguous, style: { requested: style, used } };
+  return { text: restore(out), reference, converted, ambiguous, style: { requested: style, used } };
 }
 
 /** Markers to `[^n]`. */
