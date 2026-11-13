@@ -10,11 +10,36 @@ export function slugify(name) {
 
 export const normalizeEol = (text) => text.replace(/\r\n?/g, "\n");
 
-/** The Markdown escapes Gemini adds to prose: \- \+ \~ \. \: \= \! and word\_word. */
-export const unescapeBody = (text) => text.replace(/\\([-+~.:=!])/g, "$1").replace(/(\w)\\_(?=\w)/g, "$1_");
+const ESCAPED = /\\([-+~.:=!()[\]#<>|])|(\w)\\_(?=\w)/g;
 
-/** Reference titles are plain text, so a wider set of escapes goes. */
-export const unescapeTitle = (text) => text.replace(/\\([-+~.:=!_#<>()[\]|])/g, "$1");
+/**
+ * The Markdown escapes Gemini adds to prose: \- \+ \~ \. \: \= \! \( \[ and word\_word always;
+ * \) \] \# \< \> \| only where the plain character starts no Markdown or HTML (not \) after a list number,
+ * \] before "(", \# or \> at the start of a line, \< before a letter, "/", "!" or "?", \| in a line that starts with a pipe: a table row or a drawn box).
+ */
+export function unescapeBody(text) {
+  return text
+    .split("\n")
+    .map((line) => {
+      const tableRow = /^\s*\\?\|/.test(line);
+      return line.replace(ESCAPED, (m, c, w, at) => {
+        if (w !== undefined) return `${w}_`;
+        const before = line.slice(0, at);
+        const next = line[at + 2] ?? "";
+        const keep =
+          (c === ")" && /^\s*\d+$/.test(before)) ||
+          (c === "]" && next === "(") ||
+          ((c === "#" || c === ">") && before.trim() === "") ||
+          (c === "<" && /[A-Za-z/!?]/.test(next)) ||
+          (c === "|" && tableRow);
+        return keep ? m : c;
+      });
+    })
+    .join("\n");
+}
+
+/** Reference titles are plain text, so \_ goes too; \< before a letter stays. */
+export const unescapeTitle = (text) => text.replace(/\\([-+~.:=!_#>()[\]|])|\\<(?![A-Za-z/!?])/g, (m, c) => c ?? "<");
 
 /** `## **Title**` becomes `## Title` (a heading that is one bold span). */
 export const debold = (text) => text.replace(/^(#{1,6}) \*\*((?:(?!\*\*).)+)\*\*[ \t]*$/gm, "$1 $2");

@@ -24,8 +24,19 @@ test("structure.escapes: \\- \\+ \\~ \\. \\: \\= \\! and word\\_word lose the ba
   assert.equal(body("snake\\_case\\_name\n"), "snake_case_name\n");
 });
 
-test("structure.escapes: other escapes stay (\\$, \\*, \\<, \\#, a lone \\_)", () => {
-  const keep = "\\$5 \\*star\\* \\<tag\\> \\#1 \\_lone\n";
+test("structure.escapes: \\( \\) \\[ \\] \\# \\< \\> \\| lose the backslash where the character is plain text", () => {
+  const raw = "(ICLR 2024\\) see \\[Inference\\] issue \\#15 a \\<10k b \\> c x\\|y\n";
+  assert.equal(body(raw), "(ICLR 2024) see [Inference] issue #15 a <10k b > c x|y\n");
+});
+
+test("structure.escapes: kept where the plain character would start Markdown or HTML", () => {
+  const raw = "\\# heading\n\\> quote\n1\\) item\n\\<div\\> \\</i\\> \\[x\\](https://a.invalid)\n| a \\| b |\n\\| box \\| a|b \\|\n";
+  const want = "\\# heading\n\\> quote\n1\\) item\n\\<div> \\</i> [x\\](https://a.invalid)\n| a \\| b |\n\\| box \\| a|b \\|\n";
+  assert.equal(body(raw), want);
+});
+
+test("structure.escapes: other escapes stay (\\$, \\*, a lone \\_)", () => {
+  const keep = "\\$5 \\*star\\* \\_lone\n";
   assert.equal(body(keep), keep);
 });
 

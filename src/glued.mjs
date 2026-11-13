@@ -3,8 +3,11 @@ import { protect } from "./cite.mjs";
 import { sliceWhole } from "./context.mjs";
 
 const END = String.raw`(?=[\s.,;:!?)\d]|$)`;
-// letters, %, ) or * (or a formula) followed by 1-4 digits: Qwen3, 90%7, (f)4, $x$28
-const GLUED = new RegExp(String.raw`[A-Za-z0-9]{0,40}(?:[A-Za-z%)*]|\uE000\d+\uE001)\d{1,4}${END}`, "gm");
+// letters, %, ), } , a closing ** or quote (or a formula) followed by 1-4 digits: Qwen3, 90%7, (f)4, $x$28
+const GLUED = new RegExp(
+  String.raw`[A-Za-z0-9]{0,40}(?:[A-Za-z%)}]|(?<=[\w)%.,;:!?\]}"'\uE001])\*{1,3}|(?<=[\w.,;:!?)%}\]]\\?)"|\uE000\d+\uE001)\d{1,4}${END}`,
+  "gm",
+);
 // a decimal after a word that a citation may have fused into: Apache 2.014
 const DECIMAL = new RegExp(String.raw`(?<=[A-Za-z][\w-]* )\d+\.\d{2,4}${END}`, "gm");
 

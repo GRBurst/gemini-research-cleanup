@@ -3,15 +3,17 @@ import { unescapeTitle } from "./text.mjs";
 
 export const WORKS_CITED_RAW = /^#{1,6} \*\*Works cited\*\*[ \t]*$/m;
 
-const WITH_LINK = /^> (\d+)\. (.+?),? \[((?:\\.|[^\]])*)\]\(([^)\s]+)\)\s*$/;
-const LINK_ONLY = /^> (\d+)\. \[((?:\\.|[^\]])*)\]\(([^)\s]+)\)\s*$/;
+// a link destination may hold escaped parentheses: ...\(/profile\)
+const WITH_LINK = /^> (\d+)\. (.+?),? \[((?:\\.|[^\]])*)\]\(((?:\\.|[^)\s\\])+)\)\s*$/;
+const LINK_ONLY = /^> (\d+)\. \[((?:\\.|[^\]])*)\]\(((?:\\.|[^)\s\\])+)\)\s*$/;
+const unescapeUrl = (url) => url.replace(/\\([()])/g, "$1");
 
 /** Parse one `> n. ...` line; null when it has no recognisable link. */
 export function parseRefLine(line) {
   let m = LINK_ONLY.exec(line);
-  if (m) return { n: Number(m[1]), title: unescapeTitle(m[2].trim()), url: m[3] };
+  if (m) return { n: Number(m[1]), title: unescapeTitle(m[2].trim()), url: unescapeUrl(m[3]) };
   m = WITH_LINK.exec(line);
-  if (m) return { n: Number(m[1]), title: unescapeTitle(m[2].trim()), url: m[4] };
+  if (m) return { n: Number(m[1]), title: unescapeTitle(m[2].trim()), url: unescapeUrl(m[4]) };
   return null;
 }
 

@@ -78,6 +78,14 @@ test("glued.skip: hyphenated names, URLs, code, footnotes, plain numbers and pri
   assert.deepEqual(gluedSites(text), []);
 });
 
+test("glued.closers: a closing ** or quote and a } are sites, an opening ** is not", () => {
+  const text = "| **1 – 49 LOC** | **3 files** | and **bold**3 and said \"stop.\"26 or {\"a\": 1}15 x";
+  assert.deepEqual(
+    gluedSites(text).map((s) => s.token),
+    ["bold**3", "\"26", "1}15"],
+  );
+});
+
 test("glued.formula: digits glued to a formula placeholder are a site", () => {
   const text = "a threshold \uE0000\uE00128 here";
   const [s] = gluedSites(text);

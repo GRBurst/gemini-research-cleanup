@@ -33,6 +33,25 @@ test("cite.bold: a closing ** followed by digits is a footnote", () => {
   assert.equal(cited("this is **bold**12 text and **more**3.\n"), "this is **bold**[^12] text and **more**[^3].\n");
 });
 
+test("cite.bold: an opening ** before a number is no footnote", () => {
+  const keep = "| **1 – 49 LOC** | **3 files** (x) | **1. Inception** |\n|**2 items**|\n";
+  assert.equal(cited(keep), keep);
+  assert.equal(cited("**Version 2.0**3 | and **end.**4\n"), "**Version 2.0**[^3] | and **end.**[^4]\n");
+});
+
+test("cite.quote: digits after a closing quote or brace are footnotes, after an opening quote not", () => {
+  assert.equal(cited('he said "stop now."26 next\n', { n: 30 }), 'he said "stop now."[^26] next\n');
+  assert.equal(cited('a \\"b c.\\"27 |\n', { n: 30 }), 'a \\"b c.\\"[^27] |\n');
+  assert.equal(cited('reply {"route": "other"}15. then\n'), 'reply {"route": "other"}[^15]. then\n');
+  const keep = 'said "26 results" and ("12 items") here\n';
+  assert.equal(cited(keep), keep);
+});
+
+test("cite.tag-end: digits after a tag are a footnote whatever follows, unless more digits", () => {
+  assert.equal(cited("(IAL-Scan [Preprint]20), no evidence\n", { citeStyle: "tag" }), "(IAL-Scan [Preprint][^20]), no evidence\n");
+  assert.equal(cited("x [Preprint]5-fold and [Preprint]2024 y\n", { citeStyle: "tag" }), "x [Preprint][^5]-fold and [Preprint]2024 y\n");
+});
+
 test("cite.protected: URLs, inline code and code fences are never touched", () => {
   const keep = "see https://example.invalid/page5 and `code5` here\n\n```\nlet x5 = 3\n```\n";
   assert.equal(cited(keep), keep);
@@ -54,7 +73,7 @@ test("cite.tag: digits after a claim-type tag become footnotes, escaped brackets
   const t = "A claim \\[Peer-Reviewed\\]11. More [Preprint]3 x and models4.\n";
   assert.equal(
     cited(t, { citeStyle: "tag" }),
-    "A claim \\[Peer-Reviewed\\][^11]. More [Preprint][^3] x and models4.\n",
+    "A claim [Peer-Reviewed][^11]. More [Preprint][^3] x and models4.\n",
   );
 });
 
@@ -67,7 +86,7 @@ test("cite.tag: any bracket text followed by glued digits twice is a tag; once i
 
 test("cite.tag: word style also converts a tag followed by digits (batch-4 shape included)", () => {
   const t = "tokens9. \\[Vendor or practitioner blog\\] and \\[Preprint\\]5 x\n";
-  assert.equal(cited(t, { citeStyle: "word" }), "tokens[^9]. \\[Vendor or practitioner blog\\] and \\[Preprint\\][^5] x\n");
+  assert.equal(cited(t, { citeStyle: "word" }), "tokens[^9]. [Vendor or practitioner blog] and [Preprint][^5] x\n");
 });
 
 test("cite.auto: most glued sites after a tag picks tag, otherwise word; the choice is reported", () => {
@@ -84,6 +103,10 @@ test("cite.auto: most glued sites after a tag picks tag, otherwise word; the cho
 test("cite.keep: the built-in names keep their digits", () => {
   const names = "Qwen3 INT8 R1 SHA256 v3 AVX2 DDR5 FP32 NVFP4 Q4 NL2 F1 v6 o1 qwen3 EXL2 end\n";
   assert.equal(cited(names), names);
+});
+
+test("cite.keep: model names are not on the built-in list (Opus4 in an export is a citation)", () => {
+  assert.equal(cited("Claude Opus4. Next\n"), "Claude Opus[^4]. Next\n");
 });
 
 test("cite.keep: --keep extends the list, and a token matches as a whole", () => {

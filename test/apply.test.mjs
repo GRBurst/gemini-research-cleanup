@@ -80,6 +80,29 @@ test("refs.docs-list: the bold heading and > n. lines become ## Works cited with
   );
 });
 
+test("refs.title-escapes: a title loses \\| \\# \\[ \\] \\( \\), keeps \\< before a letter", () => {
+  const d = scratch();
+  const refs = [refLine(1, "Cost \\| Blog \\#5 \\[PDF\\] \\(x\\) \\<T\\> \\<3")];
+  const f = write(d, "r.md", rawDoc(BODY, { refs }));
+  const out = join(d, "o.md");
+  const r = runCli(["apply", f, "-o", out]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(read(out).includes("[^1]: Cost | Blog #5 [PDF] (x) \\<T> <3, <https://e1.invalid/p>"), read(out));
+});
+
+test("refs.url-parens: a link destination with escaped parentheses is one reference", () => {
+  const d = scratch();
+  const refs = [
+    "> 1. Profile page, [https\\://a.invalid/f?r=%5Bq%5D(%2Fp\\_x)](https://a.invalid/f?r=%5Bq%5D\\(/p?id%3D~S\\))  ",
+    "> 2. [Only link](https://b.invalid/y\\(1\\))  ",
+  ];
+  const f = write(d, "r.md", rawDoc(BODY, { refs }));
+  const out = join(d, "o.md");
+  const r = runCli(["apply", f, "-o", out]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(read(out).includes("[^1]: Profile page, <https://a.invalid/f?r=%5Bq%5D(/p?id%3D~S)>\n[^2]: Only link, <https://b.invalid/y(1)>\n"), read(out));
+});
+
 test("refs.body-quotes: > n. lines before the heading are body text and stay", () => {
   const d = scratch();
   const body = "# T\n\n> 1. a quoted list item\n> 2. another one\n\nText.\n";
@@ -141,7 +164,7 @@ test("cli.apply.cite-options: --cite-style, --keep and gdr-clean.json next to th
   const f = write(d, "r.md", rawDoc("Zorbo3 and Foo2 and \\[Preprint\\]1 x\n", { refs }));
   const out = join(d, "o.md");
   assert.equal(runCli(["apply", f, "-o", out, "--keep", "Zorbo3", "--cite-style", "word"]).status, 0);
-  assert.ok(read(out).startsWith("Zorbo3 and Foo[^2] and \\[Preprint\\][^1] x\n"), read(out));
+  assert.ok(read(out).startsWith("Zorbo3 and Foo[^2] and [Preprint][^1] x\n"), read(out));
   write(d, "gdr-clean.json", JSON.stringify({ keep: ["Foo2"] }));
   assert.equal(runCli(["apply", f, "-o", out]).status, 0);
   assert.ok(read(out).startsWith("Zorbo[^3] and Foo2 and"), read(out));

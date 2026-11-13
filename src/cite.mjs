@@ -17,8 +17,11 @@ const tagMark = (n) => `${T_OPEN}${n}${T_CLOSE}`;
 
 // digits are a citation when followed by at most one punctuation mark and then a space, | or the line end
 const END = String.raw`(?=[,.;:!?)\]]?(?: |\||$))`;
-const WORD_RE = new RegExp(String.raw`(?<=[A-Za-z)%*\uE001])(\d{1,3})${END}`, "gm");
-const TAG_RE = new RegExp(String.raw`(\\?\[)([^\][\\\n]{1,80}?)(\\?\])(\d{1,3})${END}`, "gm");
+// before the digits: a letter, ")", "%", "}" or a formula; a closing ** (or *) after a word character or punctuation (an
+// opening ** follows a space or "|"); a closing quote after a word character or punctuation (an opening one follows a space or "(")
+const GLUED_AFTER = String.raw`[A-Za-z)%}\uE001]|[A-Za-z0-9)%.,;:!?\]}"'\uE001]\*{1,3}|[A-Za-z0-9.,;:!?)%}\]]\\?"`;
+const WORD_RE = new RegExp(String.raw`(?<=${GLUED_AFTER})(\d{1,3})${END}`, "gm");
+const TAG_RE = new RegExp(String.raw`(\\?\[)([^\][\\\n]{1,80}?)(\\?\])(\d{1,3})(?!\d)`, "gm");
 const BUILTIN_TAGS = new Set(["peer-reviewed", "preprint", "vendor or practitioner blog"]);
 // "Apache 2.014": a version number that may have swallowed a citation
 const DECIMAL_RE = /(?<=[A-Za-z][\w-]* )(\d+)\.(\d{2,3})(?=[,.;:)]?(?: |\||$))/gm;

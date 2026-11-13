@@ -7,7 +7,7 @@ section and an escaped reference list. `gdr-clean` turns it into readable, citab
 
 - formula images become inline LaTeX (`$\tau$`), transcribed by a vision model or by you;
 - glued citations become footnotes (`[^3]`), the reference list becomes `## Works cited` with `[^n]: Title, <url>`;
-- Markdown escapes (`\-`, `\.`, `word\_word`) and the bold in headings go; `$5.99` is escaped so that renderers keep it as
+- Markdown escapes (`\-`, `\.`, `\[`, `word\_word`, …) and the bold in headings go; `$5.99` is escaped so that renderers keep it as
   currency;
 - a report says what was done and what the rules left alone, and a prose check proves nothing but footnotes changed.
 
