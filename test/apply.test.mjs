@@ -114,3 +114,23 @@ test("refs.no-refs: --no-refs cleans an export without a list", () => {
   assert.equal(r.status, 0, r.stderr);
   assert.equal(read(out), "# T\n\nText.\n");
 });
+
+test("cli.apply.idempotent: a second --in-place run says already clean and changes no byte", () => {
+  const d = scratch();
+  const f = write(d, "r.md", rawDoc(BODY));
+  assert.equal(runCli(["apply", f, "--in-place"]).status, 0);
+  const once = read(f);
+  const r = runCli(["apply", f, "--in-place"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes("already clean"), r.stdout);
+  assert.equal(read(f), once);
+});
+
+test("cli.apply.idempotent: -o of an already clean file still writes the output", () => {
+  const d = scratch();
+  const f = write(d, "r.md", rawDoc(BODY));
+  assert.equal(runCli(["apply", f, "--in-place"]).status, 0);
+  const out = join(d, "copy.md");
+  assert.equal(runCli(["apply", f, "-o", out]).status, 0);
+  assert.equal(read(out), read(f));
+});

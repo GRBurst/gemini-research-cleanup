@@ -49,3 +49,33 @@ test("structure.dollar: $ before a digit is escaped once, escaped ones stay", ()
 test("structure.trailing: hard-break spaces stay, the file ends in one newline", () => {
   assert.equal(body("a  \nb\n\n\n"), "a  \nb\n");
 });
+
+test("structure.already-clean: a cleaned file is detected and returned untouched", () => {
+  const first = cleanDocument(rawDoc("# **T**\n\nText\\. $5\n"));
+  assert.ok(first.ok);
+  const again = cleanDocument(first.output);
+  assert.equal(again.ok, true);
+  assert.equal(again.skipped, "already-clean");
+  assert.equal(again.output, first.output);
+});
+
+test("structure.already-clean: LaTeX escapes in a cleaned file survive (no marker, no processing)", () => {
+  const clean = `# T\n\nWe use $a\\!b\\:c\\=d$ here.\n\n${cleanRefs(["Alpha"])}`;
+  const r = cleanDocument(clean);
+  assert.equal(r.skipped, "already-clean");
+  assert.equal(r.output, clean);
+});
+
+test("structure.already-clean: a ## Works cited without [^n]: lines is not clean (no list)", () => {
+  const r = cleanDocument("# T\n\ntext\n\n## Works cited\n\n");
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "no-refs");
+});
+
+test("structure.already-clean: with --no-refs a file that changes nothing is skipped", () => {
+  const same = cleanDocument("# T\n\nplain text\n", { noRefs: true });
+  assert.equal(same.skipped, "already-clean");
+  const changed = cleanDocument("# T\n\ntext\\.\n", { noRefs: true });
+  assert.equal(changed.skipped, undefined);
+  assert.equal(changed.output, "# T\n\ntext.\n");
+});

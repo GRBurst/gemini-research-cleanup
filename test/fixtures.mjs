@@ -35,3 +35,13 @@ export function rawDoc(body, { refs = ["Alpha"], defs = [], eol = "\n" } = {}) {
 export function cleanRefs(titles) {
   return `## Works cited\n\n${titles.map((t, i) => `[^${i + 1}]: ${t}, <https://e${i + 1}.invalid/p>`).join("\n")}\n`;
 }
+
+/**
+ * Raw exports the property tests run over; each is [name, rawText, options].
+ * Later milestones add citations, images and tags.
+ */
+export const FIXTURES = [
+  ["plain", rawDoc("# **Title**\n\nA\\-B claim\\. It costs $5.99.\n\n\n\nSecond.\n"), {}],
+  ["crlf", rawDoc("# **Title**\n\nLine  \nnext\n", { eol: "\r\n", refs: ["One", "Two"] }), {}],
+  ["no-refs", "# **Title**\n\nText\\: here\\.\n", { noRefs: true }],
+];

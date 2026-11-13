@@ -1,6 +1,11 @@
 // The cleaning pipeline: raw export text in, an outcome object out. Pure.
 import { normalizeEol, unescapeBody, debold, collapseBlanks, escapeDollars } from "./text.mjs";
-import { splitReferences, refDef } from "./refs.mjs";
+import { splitReferences, refDef, WORKS_CITED_RAW } from "./refs.mjs";
+
+// What only a raw export has: image references and definitions, the bold heading.
+const RAW_MARKERS = [/!\[\]\[image\d+\]/, /^\[image\d+\]:/m, WORKS_CITED_RAW];
+const CLEAN_REFS = /^## Works cited[ \t]*\n+\[\^\d+\]: /m;
+const alreadyClean = (text) => !RAW_MARKERS.some((re) => re.test(text)) && CLEAN_REFS.test(text);
 
 const refuse = (code, message) => ({ ok: false, code, message });
 
@@ -11,6 +16,7 @@ const refuse = (code, message) => ({ ok: false, code, message });
  */
 export function cleanDocument(raw, opts = {}) {
   const text = normalizeEol(raw);
+  if (alreadyClean(text)) return { ok: true, skipped: "already-clean", output: raw };
   const split = splitReferences(text);
   if (!split.ok) return split;
   if (split.refs === null && !opts.noRefs) {
@@ -20,7 +26,11 @@ export function cleanDocument(raw, opts = {}) {
   body = collapseBlanks(debold(body));
   body = escapeDollars(body);
   const head = body.trimEnd();
-  if (split.refs === null) return { ok: true, output: `${head}\n` };
+  if (split.refs === null) {
+    const output = `${head}\n`;
+    // no markers and no list: a file the rules leave unchanged is clean already
+    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output };
+  }
   const defs = split.refs.map(refDef).join("\n");
   return { ok: true, output: `${head}\n\n## Works cited\n\n${defs}\n` };
 }

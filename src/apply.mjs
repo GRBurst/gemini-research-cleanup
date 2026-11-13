@@ -33,6 +33,7 @@ export async function apply(argv, io) {
       status = 1;
       continue;
     }
+    if (result.skipped) io.stdout(`${f}: already clean\n`);
     const target = opts.out
       ? resolve(io.cwd, opts.out)
       : opts.outDir
