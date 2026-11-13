@@ -7,6 +7,22 @@ import { slugify } from "./text.mjs";
 
 const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs"];
 
+const CITE_STYLES = ["auto", "word", "tag"];
+
+/** `gdr-clean.json` next to the input: {"keep": ["Llama3"]}. */
+function loadConfig(dir) {
+  const path = join(dir, "gdr-clean.json");
+  if (!existsSync(path)) return { ok: true, keep: [] };
+  try {
+    const cfg = JSON.parse(readFileSync(path, "utf8"));
+    const keep = cfg.keep ?? [];
+    if (!Array.isArray(keep) || !keep.every((k) => typeof k === "string")) throw new Error('"keep" must be a list of strings');
+    return { ok: true, keep };
+  } catch (e) {
+    return { ok: false, message: `${path}: ${e.message}` };
+  }
+}
+
 const usage = (io, message) => {
   io.stderr(`gdr-clean apply: ${message}\n`);
   return 2;
@@ -21,13 +37,22 @@ export async function apply(argv, io) {
     return usage(io, "give one of -o <file>, --out-dir <dir>, --in-place or --dry-run (the input is never overwritten by default)");
   }
   if (opts.out && files.length > 1) return usage(io, "-o takes one input; use --out-dir for several");
+  if (opts.citeStyle && !CITE_STYLES.includes(opts.citeStyle)) {
+    return usage(io, `--cite-style must be one of ${CITE_STYLES.join(", ")}`);
+  }
   for (const f of files) {
     if (!existsSync(resolve(io.cwd, f))) return usage(io, `no such file: ${f}`);
   }
   let status = 0;
   for (const f of files) {
     const path = resolve(io.cwd, f);
-    const result = cleanDocument(readFileSync(path, "utf8"), { noRefs: opts.noRefs });
+    const config = loadConfig(dirname(path));
+    if (!config.ok) return usage(io, config.message);
+    const result = cleanDocument(readFileSync(path, "utf8"), {
+      noRefs: opts.noRefs,
+      citeStyle: opts.citeStyle,
+      keep: [...config.keep, ...(opts.keep ?? [])],
+    });
     if (!result.ok) {
       io.stderr(`gdr-clean: ${f}: ${result.message}\n`);
       status = 1;

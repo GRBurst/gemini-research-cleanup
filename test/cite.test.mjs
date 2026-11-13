@@ -49,3 +49,45 @@ test("cite.cite-tag: [cite: a, b] becomes [^a][^b] in every style, escaped or no
 test("cite.cite-tag: an id past the references stays as text", () => {
   assert.equal(cited("claim [cite: 5, 99].\n", { n: 20 }), "claim [cite: 5, 99].\n");
 });
+
+test("cite.tag: digits after a claim-type tag become footnotes, escaped brackets or not", () => {
+  const t = "A claim \\[Peer-Reviewed\\]11. More [Preprint]3 x and models4.\n";
+  assert.equal(
+    cited(t, { citeStyle: "tag" }),
+    "A claim \\[Peer-Reviewed\\][^11]. More [Preprint][^3] x and models4.\n",
+  );
+});
+
+test("cite.tag: any bracket text followed by glued digits twice is a tag; once is not", () => {
+  const two = "a [Custom]4 b [Custom]5 c\n";
+  assert.equal(cited(two, { citeStyle: "tag" }), "a [Custom][^4] b [Custom][^5] c\n");
+  const once = "a [Custom]4 b\n";
+  assert.equal(cited(once, { citeStyle: "tag" }), once);
+});
+
+test("cite.tag: word style also converts a tag followed by digits (batch-4 shape included)", () => {
+  const t = "tokens9. \\[Vendor or practitioner blog\\] and \\[Preprint\\]5 x\n";
+  assert.equal(cited(t, { citeStyle: "word" }), "tokens[^9]. \\[Vendor or practitioner blog\\] and \\[Preprint\\][^5] x\n");
+});
+
+test("cite.auto: most glued sites after a tag picks tag, otherwise word; the choice is reported", () => {
+  const tagged = "w1 models3 \\[Preprint\\]1 a \\[Preprint\\]2 b \\[Peer-Reviewed\\]3 c\n";
+  const r = cleanDocument(rawDoc(tagged, { refs: titles(5) }));
+  assert.equal(r.report.cite.used, "tag");
+  assert.equal(r.report.cite.requested, "auto");
+  assert.ok(r.output.includes("models3 "), "a glued word is left alone in tag style");
+  const words = cleanDocument(rawDoc("models3 and cost4. then \\[Preprint\\]1 x\n", { refs: titles(5) }));
+  assert.equal(words.report.cite.used, "word");
+  assert.ok(words.output.includes("models[^3] and cost[^4]."));
+});
+
+test("cite.keep: the built-in names keep their digits", () => {
+  const names = "Qwen3 INT8 R1 SHA256 v3 AVX2 DDR5 FP32 NVFP4 Q4 NL2 F1 v6 o1 qwen3 EXL2 end\n";
+  assert.equal(cited(names), names);
+});
+
+test("cite.keep: --keep extends the list, and a token matches as a whole", () => {
+  assert.equal(cited("Zorbo3 now\n"), "Zorbo[^3] now\n");
+  assert.equal(cited("Zorbo3 now\n", { keep: ["Zorbo3"] }), "Zorbo3 now\n");
+  assert.equal(cited("MyQwen3 now\n"), "MyQwen[^3] now\n");
+});

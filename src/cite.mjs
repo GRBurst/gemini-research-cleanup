@@ -17,6 +17,8 @@ const tagMark = (n) => `${T_OPEN}${n}${T_CLOSE}`;
 // digits are a citation when followed by at most one punctuation mark and then a space, | or the line end
 const END = String.raw`(?=[,.;:!?)\]]?(?: |\||$))`;
 const WORD_RE = new RegExp(String.raw`(?<=[A-Za-z)%*\uE001])(\d{1,3})${END}`, "gm");
+const TAG_RE = new RegExp(String.raw`(\\?\[)([^\][\\\n]{1,80}?)(\\?\])(\d{1,3})${END}`, "gm");
+const BUILTIN_TAGS = new Set(["peer-reviewed", "preprint", "vendor or practitioner blog"]);
 const CITE_TAG_RE = /( ?)\\?\[cite: ?(\d{1,3}(?:, ?\d{1,3})*)\\?\]/g;
 
 // spans the pass must never look into: code fences, inline code, URLs
@@ -51,29 +53,50 @@ const show = (s) =>
 
 /**
  * @param {string} text body after the escape rules (formulas are placeholders)
- * @param {{nrefs: number}} ctx
- * @returns {{text: string, converted: object[]}}
+ * @param {{nrefs: number, style?: string, keep?: Set<string>}} ctx
+ * @returns {{text: string, converted: object[], style: {requested: string, used: string}}}
  */
 export function citeBody(text, ctx) {
-  const { nrefs } = ctx;
+  const { nrefs, style = "auto", keep = new Set() } = ctx;
   const inRange = (digits) => digits[0] !== "0" && Number(digits) >= 1 && Number(digits) <= nrefs;
   const { masked, restore } = protect(text);
   const converted = [];
   const context = (s, offset, len) => restore(s.slice(Math.max(0, offset - 25), offset + len + 5));
+  const record = (kind, digits, offset, s, len = digits.length, extra = {}) =>
+    converted.push({ n: Number(digits), kind, line: lineOf(s, offset), context: show(context(s, offset, len)), ...extra });
 
   let out = masked.replace(CITE_TAG_RE, (m, space, list, offset, s) => {
     const ids = list.split(/, ?/);
     if (!ids.every(inRange)) return m;
-    for (const id of ids) converted.push({ n: Number(id), kind: "cite-tag", line: lineOf(s, offset), context: show(context(s, offset, m.length)) });
+    for (const id of ids) record("cite-tag", id, offset, s, m.length);
     return ids.map(tagMark).join("");
   });
 
-  out = out.replace(WORD_RE, (m, digits, offset, s) => {
-    if (!inRange(digits)) return m;
-    converted.push({ n: Number(digits), kind: "word", line: lineOf(s, offset), context: show(context(s, offset, digits.length)) });
-    return mark(digits);
+  // a bracket text is a claim tag when built in or followed by glued digits at least twice
+  const tagCounts = new Map();
+  for (const m of out.matchAll(TAG_RE)) tagCounts.set(m[2].toLowerCase(), (tagCounts.get(m[2].toLowerCase()) ?? 0) + 1);
+  const isTag = (label) => BUILTIN_TAGS.has(label.toLowerCase()) || (tagCounts.get(label.toLowerCase()) ?? 0) >= 2;
+  const tagSites = [...out.matchAll(TAG_RE)].filter((m) => isTag(m[2]) && inRange(m[4])).length;
+
+  /** The run of letters and digits that ends in the glued digits, as a whole token. */
+  const wordOf = (offset, digits, s) => /[A-Za-z0-9]*$/.exec(s.slice(Math.max(0, offset - 40), offset))[0] + digits;
+  const wordSites = [...out.matchAll(WORD_RE)].filter((m) => inRange(m[1]) && !keep.has(wordOf(m.index, m[1], out))).length;
+
+  const used = style === "auto" ? (tagSites > wordSites ? "tag" : "word") : style;
+
+  out = out.replace(TAG_RE, (m, open, label, close, digits, offset, s) => {
+    if (!isTag(label) || !inRange(digits)) return m;
+    record("tag", digits, offset, s, m.length);
+    return `${open}${label}${close}${mark(digits)}`;
   });
-  return { text: restore(out), converted };
+  if (used === "word") {
+    out = out.replace(WORD_RE, (m, digits, offset, s) => {
+      if (!inRange(digits) || keep.has(wordOf(offset, digits, s))) return m;
+      record("word", digits, offset, s);
+      return mark(digits);
+    });
+  }
+  return { text: restore(out), converted, style: { requested: style, used } };
 }
 
 /** Markers to `[^n]`. */

@@ -134,3 +134,18 @@ test("cli.apply.idempotent: -o of an already clean file still writes the output"
   assert.equal(runCli(["apply", f, "-o", out]).status, 0);
   assert.equal(read(out), read(f));
 });
+
+test("cli.apply.cite-options: --cite-style, --keep and gdr-clean.json next to the file", () => {
+  const d = scratch();
+  const refs = ["A", "B", "C", "D"];
+  const f = write(d, "r.md", rawDoc("Zorbo3 and Foo2 and \\[Preprint\\]1 x\n", { refs }));
+  const out = join(d, "o.md");
+  assert.equal(runCli(["apply", f, "-o", out, "--keep", "Zorbo3", "--cite-style", "word"]).status, 0);
+  assert.ok(read(out).startsWith("Zorbo3 and Foo[^2] and \\[Preprint\\][^1] x\n"), read(out));
+  write(d, "gdr-clean.json", JSON.stringify({ keep: ["Foo2"] }));
+  assert.equal(runCli(["apply", f, "-o", out]).status, 0);
+  assert.ok(read(out).startsWith("Zorbo[^3] and Foo2 and"), read(out));
+  const bad = runCli(["apply", f, "-o", out, "--cite-style", "bold"]);
+  assert.equal(bad.status, 2);
+  assert.ok(bad.stderr.includes("--cite-style"), bad.stderr);
+});

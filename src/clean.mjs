@@ -2,6 +2,7 @@
 import { normalizeEol, unescapeBody, debold, collapseBlanks, escapeDollars } from "./text.mjs";
 import { splitReferences, refDef, WORKS_CITED_RAW } from "./refs.mjs";
 import { citeBody, finalize } from "./cite.mjs";
+import { keepSet } from "./keep.mjs";
 
 // What only a raw export has: image references and definitions, the bold heading.
 const RAW_MARKERS = [/!\[\]\[image\d+\]/, /^\[image\d+\]:/m, WORKS_CITED_RAW];
@@ -27,17 +28,19 @@ export function cleanDocument(raw, opts = {}) {
   body = collapseBlanks(debold(body));
   body = escapeDollars(body);
   let converted = [];
+  let cite = { requested: opts.citeStyle ?? "auto", used: "none" };
   if (split.refs !== null) {
-    const cited = citeBody(body, { nrefs: split.refs.length });
+    const cited = citeBody(body, { nrefs: split.refs.length, style: opts.citeStyle, keep: keepSet(opts.keep) });
     body = finalize(cited.text);
     converted = cited.converted;
+    cite = cited.style;
   }
   const head = body.trimEnd();
   if (split.refs === null) {
     const output = `${head}\n`;
     // no markers and no list: a file the rules leave unchanged is clean already
-    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output };
+    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output, report: { cite, converted } };
   }
   const defs = split.refs.map(refDef).join("\n");
-  return { ok: true, output: `${head}\n\n## Works cited\n\n${defs}\n` };
+  return { ok: true, output: `${head}\n\n## Works cited\n\n${defs}\n`, report: { cite, converted } };
 }
