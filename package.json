@@ -1,0 +1,16 @@
+{
+  "name": "gemini-research-cleanup",
+  "version": "0.1.0",
+  "description": "Clean Markdown exported from Gemini Deep Research: formula images to LaTeX, glued citations to footnotes.",
+  "type": "module",
+  "bin": {
+    "gdr-clean": "bin/gdr-clean.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT"
+}
