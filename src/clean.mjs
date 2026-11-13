@@ -1,6 +1,7 @@
 // The cleaning pipeline: raw export text in, an outcome object out. Pure.
 import { normalizeEol, unescapeBody, debold, collapseBlanks, escapeDollars } from "./text.mjs";
 import { splitReferences, refDef, WORKS_CITED_RAW } from "./refs.mjs";
+import { citeBody, finalize } from "./cite.mjs";
 
 // What only a raw export has: image references and definitions, the bold heading.
 const RAW_MARKERS = [/!\[\]\[image\d+\]/, /^\[image\d+\]:/m, WORKS_CITED_RAW];
@@ -25,6 +26,12 @@ export function cleanDocument(raw, opts = {}) {
   let body = unescapeBody(split.body);
   body = collapseBlanks(debold(body));
   body = escapeDollars(body);
+  let converted = [];
+  if (split.refs !== null) {
+    const cited = citeBody(body, { nrefs: split.refs.length });
+    body = finalize(cited.text);
+    converted = cited.converted;
+  }
   const head = body.trimEnd();
   if (split.refs === null) {
     const output = `${head}\n`;
