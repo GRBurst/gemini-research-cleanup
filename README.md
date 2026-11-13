@@ -89,6 +89,9 @@ override); 2 usage error.
 
     node --test test/*.test.mjs
 
+`scripts/replay.sh` cleans a set of real exports with their sidecars and compares the result with the reports already
+cleaned by hand ([`docs/replay.md`](docs/replay.md)).
+
 Tests come first, with synthetic fixtures only. The Nix checks (`unit`, `leak`, `leak-selftest`, `format`) are
 described in [`AGENTS.md`](AGENTS.md).
 

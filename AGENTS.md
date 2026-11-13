@@ -28,6 +28,10 @@ memory cap:
       (ulimit -v $cap && exec timeout -s KILL 900 nix build --no-link -L "$F#checks.x86_64-linux.$c" "${o[@]}") || echo "FAILED $c"
     done
 
+Replay (manual acceptance, not a check): `scripts/replay.sh <pi-task-router checkout>` cleans the first eight
+reports with their sidecars and diffs them against the tracked ones; `docs/replay.md` explains every delta.
+`scripts/seed-sidecars.mjs` turns the seed scripts' tables into those sidecars.
+
 Formatter: Alejandra. `nix build "$F#formatter.x86_64-linux" --no-link --print-out-paths`, then
 `<out>/bin/alejandra <files>`. JavaScript has no formatter here: two-space indent, double quotes, semicolons.
 
