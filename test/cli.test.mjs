@@ -21,3 +21,10 @@ test("cli.help: --help prints usage on stdout and exits 0", () => {
   assert.equal(r.status, 0);
   assert.ok(r.stdout.startsWith("usage: gdr-clean"), r.stdout);
 });
+
+test("cli.help.options: --help names every option of apply and extract", () => {
+  const r = runCli(["--help"]);
+  for (const option of ["--work-dir", "-o", "--out-dir", "--in-place", "--dry-run", "--report", "--cite-style", "--keep", "--no-refs"]) {
+    assert.ok(r.stdout.includes(option), `${option}\n${r.stdout}`);
+  }
+});

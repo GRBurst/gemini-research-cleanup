@@ -47,6 +47,9 @@ export async function apply(argv, io) {
   if (!opts.out && !opts.outDir && !opts.inPlace && !opts.dryRun) {
     return usage(io, "give one of -o <file>, --out-dir <dir>, --in-place or --dry-run (the input is never overwritten by default)");
   }
+  if ([opts.out, opts.outDir, opts.inPlace].filter(Boolean).length > 1) {
+    return usage(io, "only one of -o, --out-dir and --in-place");
+  }
   if (opts.out && files.length > 1) return usage(io, "-o takes one input; use --out-dir for several");
   if (opts.citeStyle && !CITE_STYLES.includes(opts.citeStyle)) {
     return usage(io, `--cite-style must be one of ${CITE_STYLES.join(", ")}`);

@@ -3,6 +3,8 @@ import { normalizeEol, unescapeBody, debold, collapseBlanks, escapeDollars } fro
 import { splitReferences, refDef, WORKS_CITED_RAW } from "./refs.mjs";
 import { citeBody, finalize } from "./cite.mjs";
 import { proseDrift, undoCitations } from "./prose.mjs";
+import { lintText } from "./lint.mjs";
+import { gluedSites } from "./glued.mjs";
 import { keepSet } from "./keep.mjs";
 import { parseImages, substituteImages, restoreFormulas } from "./images.mjs";
 
@@ -85,14 +87,15 @@ export function cleanDocument(raw, opts = {}) {
     converted: withContext(converted),
     ambiguous: withContext(ambiguous),
     overrides: overrides.map(([from, to], i) => ({ from, to, matches: matches[i] })),
-    glued: [],
+    glued: gluedSites(head).map((g) => ({ ...g, token: formulas(g.token), context: formulas(g.context) })),
     lint: [],
     prose: { ok: true },
   };
   if (split.refs === null) {
     const output = formulas(`${head}\n`);
     // no markers and no list: a file the rules leave unchanged is clean already
-    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output, report };
+    return output === raw ? { ok: true, skipped: "already-clean", output: raw } : { ok: true, output, report: { ...report, lint: lintText(output) } };
   }
-  return { ok: true, output: formulas(`${head}\n\n## Works cited\n\n${defs.join("\n")}\n`), report };
+  const output = formulas(`${head}\n\n## Works cited\n\n${defs.join("\n")}\n`);
+  return { ok: true, output, report: { ...report, lint: lintText(output) } };
 }

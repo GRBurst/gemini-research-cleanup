@@ -48,8 +48,10 @@ deterministic.
 ### `gdr-clean apply <file.md>... (-o <out> | --out-dir <dir> | --in-place | --dry-run)`
 
 The output is not the input by default: `-o <out>` (one input), `--out-dir <dir>` (the files get their slug names),
-`--in-place` (opt-in). Without one of them and without `--dry-run`, `apply` is a usage error. `--dry-run` writes
-nothing and prints a diff. `--work-dir <dir>` as above.
+`--in-place` (opt-in); at most one of them. Without one of them and without `--dry-run`, `apply` is a usage error.
+`--dry-run` writes nothing (whatever else is given) and prints a unified diff of the input against the cleaned text
+(line endings normalised, lines over 200 characters shortened: the data-URI lines of a raw export would drown it).
+`--work-dir <dir>` as above.
 
 - Refuses to run while any formula in `<stem>.math.json` is empty, and names the missing ones.
 - Replaces `![][imageN]` with `$<latex>$` (an entry with `"text"` instead of `"latex"` is inserted verbatim: it is
@@ -61,7 +63,8 @@ nothing and prints a diff. `--work-dir <dir>` as above.
 - Removes the Markdown escapes, the bold in headings, and runs of 3+ blank lines; escapes `$` before a digit as `\$`
   outside math.
 - Refuses an export without a reference list unless `--no-refs` is given (escapes and headings only; reported).
-- Writes a report (stdout, and `--report <file>` as JSON) per file: references, cited ids, uncited ids, dangling
+- Writes a report (stdout, and `--report <file>` as a JSON array with one object per input, refused and skipped files
+  included: `refused: {code, message}`, `skipped`) per file: references, cited ids, uncited ids, dangling
   citations (must be none), ambiguous cases, the overrides applied, the remaining glued-digit sites, the publishing
   lint, and the result of the prose check.
 - Is idempotent: a second run changes nothing; an already-cleaned file is detected and skipped.
@@ -112,14 +115,18 @@ runs, `$`) exactly, with the overrides applied to both. Otherwise `apply` fails 
 
 ## Publishing lint (report only)
 
-The report lists e-mail-like strings, `/home/<name>` paths, RFC 1918 and CGNAT addresses and `.local`, `.lan`,
-`.home.arpa`, `.ts.net` hosts found in the output, with line numbers. Fixing one is an override, never silent.
+The report lists e-mail-like strings, `/home/<name>` paths, RFC 1918 and CGNAT addresses, `.local`, `.lan`,
+`.home.arpa`, `.ts.net` hosts and URLs whose host is one bare label (a machine name, not `localhost`) found in the
+output, with line numbers. Fixing one is an override, never silent.
 
 ## Remaining glued digits
 
-After the conversion the report lists every remaining site where digits are glued to a letter, `%`, `)` or `*`, once
-per distinct token with 25 characters of left context, for an eyeball check of what the rules left alone (the
-`glued.mjs` helper of the first batches, built in).
+After the conversion the report lists every remaining site where one to four digits are glued to a letter, `%`, `)`,
+`*` or a formula (`Qwen3`, `90%7`, `(f)4`, `$x$28`), and every decimal with two to four fraction digits after a word
+(`Apache 2.014`), once per distinct token with its first line and 25 characters of left context, for an eyeball check
+of what the rules left alone (the `glued.mjs` helper of the first batches, built in; it also listed plain numbers such
+as `2024` and prices, which here are not sites). Code, URLs and footnotes are not scanned. The terminal shows the first
+40; `--report` has them all.
 
 ## Done means
 

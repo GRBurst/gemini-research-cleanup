@@ -3,6 +3,7 @@
 // Footnotes made here are written as private-use markers first (G = digits
 // that were glued, T = a converted [cite: ...]), so the prose check can undo
 // exactly what this pass did; `finalize` turns them into `[^n]`.
+import { sliceWhole } from "./context.mjs";
 
 export const G_OPEN = "\uE002";
 export const G_CLOSE = "\uE003";
@@ -32,7 +33,7 @@ const lineOf = (text, offset) => {
   return line;
 };
 
-function protect(text) {
+export function protect(text) {
   const spans = [];
   let masked = text;
   for (const re of PROTECTED) {
@@ -64,7 +65,7 @@ export function citeBody(text, ctx) {
   const { masked, restore } = protect(text);
   const converted = [];
   const ambiguous = [];
-  const context = (s, offset, len) => restore(s.slice(Math.max(0, offset - 25), offset + len + 5));
+  const context = (s, offset, len) => restore(sliceWhole(s, offset - 25, offset + len + 5));
   const record = (kind, digits, offset, s, len = digits.length, extra = {}) =>
     converted.push({ n: Number(digits), kind, line: lineOf(s, offset), context: show(context(s, offset, len)), ...extra });
 

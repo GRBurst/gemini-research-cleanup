@@ -10,6 +10,16 @@ commands:
   extract   decode the formula images, write <stem>.math.json (and a sheet)
   apply     clean the files (refuses while a formula is empty)
 
+options:
+  extract: --work-dir <dir>   put <stem>.math.json and <stem>.images/ there (default: next to the file)
+  apply:   -o <file> | --out-dir <dir> | --in-place | --dry-run   where the result goes (one of them; --dry-run writes
+                              nothing and prints a diff)
+           --work-dir <dir>   where <stem>.math.json and <stem>.overrides.json are
+           --report <file>    write the report as JSON
+           --cite-style auto|word|tag   how citations are recognised (default auto)
+           --keep <token>     a name whose digits are not a citation (repeatable)
+           --no-refs          accept an export without a reference list
+
 exit status: 0 done, 1 refused, 2 usage error`;
 
 const COMMANDS = { extract, apply };
