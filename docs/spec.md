@@ -31,7 +31,7 @@ already include them.
 ## Commands
 
 Two phases, because the formula images need eyes (a vision model or a human), and the tool itself stays
-deterministic.
+deterministic. A pair of content and doc export needs no eyes at all (Two exports).
 
 ### `gdr-clean extract <file.md>... [--work-dir <dir>]`
 
@@ -52,8 +52,11 @@ The output is not the input by default: `-o <out>` (one input), `--out-dir <dir>
 `--dry-run` writes nothing (whatever else is given) and prints a unified diff of the input against the cleaned text
 (line endings normalised, lines over 200 characters shortened: the data-URI lines of a raw export would drown it).
 `--work-dir <dir>` as above.
+`--text <file.md>` names the content export paired with the single doc export input (Two exports); it
+requires exactly one input.
 
-- Refuses to run while any formula in `<stem>.math.json` is empty, and names the missing ones.
+- Refuses to run while any formula in `<stem>.math.json` is empty, and names the missing ones (not for a pair:
+  it decodes no images).
 - Replaces `![][imageN]` with `$<latex>$` (an entry with `"text"` instead of `"latex"` is inserted verbatim: it is
   Markdown, not forced into `$…$`) and deletes the data-URI lines.
 - Turns glued citations into footnotes `[^n]`, only for 1 ≤ n ≤ the number of references; never inside `$…$` math,
@@ -113,11 +116,49 @@ Digits glued to a word are sometimes part of the name: `Qwen3`, `GPT-5`, `R1`, `
 a refusal: the file is stale). Overrides may change content (a redaction); they are listed in the report. A key
 cannot span a formula.
 
+## Two exports (a content export and a doc export)
+
+The same research can be exported twice: a **content export** in which the formulas stay as inline and
+display LaTeX (`$…$`, `$$…$$`), code stays in backticks, and there are no citations and no works cited, and
+a **doc export** in the format above. Given together, the pair needs no `math.json` and no vision step: the
+content export is the text the doc export is about, so it decides what a glued digit is without guessing.
+
+- Pairing: `apply --text <content.md> <doc.md> -o …` (exactly one input), or automatically when the input
+  ends in `.docx.md` and the file with the same name minus `.docx` sits next to it. `--text` naming the input
+  itself is a usage error. Without a pair, the input runs in the doc-only mode above, unchanged.
+- Roles: the output body is the content export (its LaTeX, code and prose); the doc export is read for its
+  citation sites and its reference list only. Its images are not decoded; no `<stem>.math.json` is required
+  and no `extract` is needed.
+- Alignment: both files are read as token streams. A token is a math span (a `$…$` or `$$…$$` span,
+  recognized as in the doc-only mode: a `$` that does not sit before a digit, paired with the next such `$`),
+  an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
+  backticks; a table rule line (cells holding only `-` and `:`) is one token. Walking the doc stream against
+  the content stream, a doc token matches when it equals the content token, when it is the content token plus
+  a trailing run of one to four digits (a citation site), or when both are math spans. The doc export's
+  works-cited section (from its `#### **Works cited**` heading to the end of the file) has no counterpart and
+  is skipped. Any other difference — an extra, missing or different token, or a trailing run of five or more
+  digits — refuses and prints the first difference with the line and context in both files.
+- A citation site `…word<digits>` becomes `[^<digits>]` in the content text, after the word and before any
+  following punctuation (`surcharge1.` → `surcharge[^1].`). The run is one citation: `119` is citation 119,
+  never 11 and 9. A site whose run exceeds the number of references refuses and is named in the report; the
+  fix is an override in the content text (`{"cost": "cost[^11]"}`) or in the source.
+- A `[cite: a, b]` group in the doc export that the content export does not hold produces `[^a][^b]` after
+  the preceding token; if the content export holds the same literal group, the tokens match and the group is
+  converted in place as in the doc-only mode.
+- The works cited of the output is the doc export's list, rewritten as in the doc-only mode (`## Works
+  cited`, `[^n]: Title, <url>` lines) and appended after the content body, which keeps its own source tables
+  or notes.
+- A pair is deterministic: the same two files always give the same output. `--dry-run` and `--report` work as
+  in the doc-only mode; the report's `file` is the doc export and a `paired` field names the content export.
+
 ## The prose check
 
 Remove every `[^n]` that the tool added (digits that were glued come back; a converted `[cite: …]` disappears with
 its leading space) and the result must equal the non-citation transform of the input (escapes, headings, blank
 runs, `$`) exactly, with the overrides applied to both. Otherwise `apply` fails and prints the first drift position.
+For a pair the check runs against the content export: the output body with every inserted `[^n]` removed must
+equal the non-citation transform of the content export, overrides applied to it; the appended works-cited
+block is not part of the check. Otherwise the run is refused and prints the first difference.
 
 ## Publishing lint (report only)
 
@@ -140,9 +181,13 @@ as `2024` and prices, which here are not sites). Code, URLs and footnotes are no
   prose check, and no conversion inside math.
 - On a real export: no `data:image` and no `![][image` left, no dangling footnote, no `> n.` reference line left,
   and the prose check passes.
+- On a real pair: the output body is the content text plus footnotes only (nothing else changed), every
+  footnote number is a reference in the doc export, the works cited is the doc export's list, the paired prose
+  check passes, and a second run on the same pair gives the same output.
 - A README with the two-phase workflow, including the instruction for the vision step: "Read
   `<stem>.images/sheet.png`, fill `<stem>.math.json` with inline LaTeX, using each entry's context to resolve
-  ambiguity."
+  ambiguity," and naming the pair as the one-command path (`apply` on a `X.docx.md` with its `X.md` next to
+  it).
 
 ## Out of scope
 
@@ -170,3 +215,11 @@ Found by the replay of the first eight reports (M5, `docs/replay.md`):
     quote or `}` are.
 11. In tag style the digits after a tag bracket are a citation whatever follows (`[Preprint]20), no`).
 12. Model names (`Opus4`, `Sonnet4`, `Haiku3`) are not on the built-in keep list: glued, they were citations.
+
+Found with the first content-plus-doc pair (2026-11-28):
+
+13. A content export (LaTeX intact, code intact, no citations, no works cited) paired with a doc export needs
+    no `math.json` and no vision step; the content text decides which glued digits are citations (Two
+    exports).
+14. The doc export is the content export's file name with `.docx` before the `.md` (`X.docx.md` next to
+    `X.md`); the pair is found automatically or with `--text`.
