@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tokenize, align, buildPairBody, undoPair, finalizePair, PAIR_OPEN, PAIR_CLOSE } from "../src/pair.mjs";
 import { cleanPair, cleanDocument } from "../src/clean.mjs";
-import { rawPair, scratch, write, read, join } from "./fixtures.mjs";
+import { rawPair, rawDoc, scratch, write, read, join } from "./fixtures.mjs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
 
@@ -546,4 +546,88 @@ test("pair.insert.tie-break: a site at a token end and an insert after that same
   assert.equal(r.ok, true);
   assert.equal(r.marked, `Fact${G(2)}${T(3)} more.\n`);
   assert.equal(undoPair(r.marked), "Fact more.\n");
+});
+
+// ── cleanPair: refusals and edges (T7) ───────────────────────────────────────────────
+
+test("pair.clean.alignment-refusal: the first difference is named with the physical line and context in both files", () => {
+  const content = "# T\n\n$$\nx\n$$\n\ncontentintro alpha here\nlast\n";
+  const doc = rawDoc("# **T**\n\n$$x$$\n\ndocintro beta here\nlast\n", { refs: ["Alpha"] });
+  const r = cleanPair(doc, content);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "alignment");
+  for (const frag of ["different token", "doc line 5", "content line 7", "docintro", "contentintro", "$$x$$"]) {
+    assert.ok(r.message.includes(frag), `${frag}: ${r.message}`);
+  }
+});
+
+test("pair.clean.section-missing: a section present in one export and absent from the other refuses (not a tolerance)", () => {
+  const Dm = [
+    "# **Title**", "",
+    "The surcharge is \\$8\\.00 and the rate is ![][image1] while the cap is \\$0.05.", "",
+    "| a | b |",
+    "| - | - |",
+    "| one2 | two |", "",
+    "See a b for the rest.", "",
+    "a(bcdef)g2.", "",
+    "* first item", "* second item", "",
+    "![][image2]",
+  ].join("\n");
+  const p = rawPair({ content: C, doc: Dm, refs: ["Alpha", "Beta", "Gamma"], images: 2 });
+  const r = cleanPair(p.doc, p.content);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "alignment");
+  assert.ok(r.message.includes("extra content token"), r.message);
+  assert.ok(r.message.includes("doc line 16"), r.message);
+  assert.ok(r.message.includes("content line 20"), r.message);
+});
+
+test("pair.clean.stale: an override key absent from the content and the ref lines is a stale-override refusal", () => {
+  const r = cleanPair(PAIR.doc, PAIR.content, { overrides: { "no-such-thing": "x" } });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "stale-override");
+  assert.ok(r.message.includes("no-such-thing"), r.message);
+});
+
+test("pair.clean.dangling: a doc-glued digit the content already cites is not a site but a dangling citation", () => {
+  const p = rawPair({ content: "# T\n\ncost[^9].\n", doc: "# **T**\n\ncost9.\n", refs: ["Alpha", "Beta", "Gamma"] });
+  const r = cleanPair(p.doc, p.content);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "dangling-citation");
+  assert.ok(r.message.includes("[^9]"), r.message);
+  assert.ok(r.message.includes("3 entries"), r.message);
+});
+
+test("pair.clean.dangling: a content [^n] the doc never glues is an alignment refusal, not dangling", () => {
+  const p = rawPair({ content: "# T\n\ncost[^9].\n", doc: "# **T**\n\ncost.\n", refs: ["Alpha"] });
+  const r = cleanPair(p.doc, p.content);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "alignment");
+});
+
+test("pair.clean.no-refs-doc: a doc without a works-cited heading and no sites is body only; one site is out-of-range", () => {
+  const r = cleanPair("# **T**\n\nA claim.\n", "# T\n\nA claim.\n");
+  assert.ok(r.ok, r.message);
+  assert.equal(r.output, "# T\n\nA claim.\n");
+  assert.equal(r.report.noRefs, true);
+  assert.equal(r.report.references, null);
+  assert.deepEqual(r.report.cited, []);
+  assert.deepEqual(r.report.dangling, []);
+
+  const r2 = cleanPair("# **T**\n\nA claim9.\n", "# T\n\nA claim.\n");
+  assert.equal(r2.ok, false);
+  assert.equal(r2.code, "out-of-range");
+  assert.ok(r2.message.includes("0 references"), r2.message);
+});
+
+test("pair.clean.overrides: an override applies to the content text and a ref line, listed with its match counts", () => {
+  // the spec's own fix shape: the override makes the content the already-cited form the doc's digits match
+  const refs = Array.from({ length: 11 }, (_, i) => (i === 10 ? "The cost of X" : `Ref ${i + 1}`));
+  const p = rawPair({ content: "# T\n\nThe cost.\n", doc: "# **T**\n\nThe cost11.\n", refs });
+  const r = cleanPair(p.doc, p.content, { overrides: { cost: "cost[^11]" } });
+  assert.ok(r.ok, r.message);
+  assert.ok(r.output.includes("The cost[^11]."), r.output);
+  assert.ok(r.output.includes("[^11]: The cost[^11] of X, <https://e11.invalid/p>"), r.output);
+  assert.deepEqual(r.report.overrides, [{ from: "cost", to: "cost[^11]", matches: 2 }]);
+  assert.deepEqual(r.report.cited, [11]);
 });
