@@ -48,3 +48,6 @@ export const collapseBlanks = (text) => text.replace(/\n{3,}/g, "\n\n");
 
 /** `$5.99` would open math in a renderer: escape a `$` before a digit. */
 export const escapeDollars = (text) => text.replace(/(?<!\\)\$(?=\d)/g, "\\$");
+
+/** The non-citation transform of the doc-only pipeline (spec §Two exports, property P1). */
+export const nonCitationTransform = (t) => escapeDollars(collapseBlanks(debold(unescapeBody(t))));
