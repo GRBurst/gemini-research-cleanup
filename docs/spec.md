@@ -125,7 +125,9 @@ content export is the text the doc export is about, so it decides what a glued d
 
 - Pairing: `apply --text <content.md> <doc.md> -o …` (exactly one input), or automatically when the input
   ends in `.docx.md` and the file with the same name minus `.docx` sits next to it. `--text` naming the input
-  itself is a usage error. Without a pair, the input runs in the doc-only mode above, unchanged.
+  itself is a usage error. Without a pair, the input runs in the doc-only mode above, unchanged. In pair mode
+  `--cite-style` and `--keep` have no effect (the content text decides what a digit is), and `--no-refs` is a
+  usage error.
 - Roles: the output body is the content export (its LaTeX, code and prose); the doc export is read for its
   citation sites and its reference list only. Its images are not decoded; no `<stem>.math.json` is required
   and no `extract` is needed.
@@ -134,13 +136,17 @@ content export is the text the doc export is about, so it decides what a glued d
   an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
   backticks; a table rule line (cells holding only `-` and `:`) is one token. Walking the doc stream against
   the content stream, a doc token matches when it equals the content token, when it is the content token plus
-  a trailing run of one to four digits (a citation site), or when both are math spans. Two docx artifact
-  tolerances apply, each reported: a lone `*`, `-` or `+` token matches any of the others (a list marker), and a
-  doc token (minus a citation run) matches two or more consecutive content tokens when it equals them with all
-  spaces removed (the docx export drops spaces around code-span words). The doc export's
+  a trailing run of one to four digits (a citation site), or when both are math spans; after such a pair, a doc
+  token that is a run of one to four digits on its own is a citation site, inserted after the math span (a
+  citation glued to a formula). Two docx artifact tolerances apply, each reported: a lone `*`, `-` or `+` token
+  matches any of the others (a list marker), and a doc token (minus a citation run) matches two or more
+  consecutive content tokens when it equals them with all spaces removed (the docx export drops spaces around
+  code-span words). The doc export's
   works-cited section (from its `#### **Works cited**` heading to the end of the file) has no counterpart and
-  is skipped. Any other difference — an extra, missing or different token, or a trailing run of five or more
-  digits — refuses and prints the first difference with the line and context in both files.
+  is skipped (its image-def lines are stripped before the reference list is parsed, as in the doc-only mode).
+  Any other difference — an extra, missing or different token, or a trailing run of five or more digits —
+  refuses and prints the first difference with the line and context in both files; a section present in one
+  export and absent from the other is such a difference, not a tolerance.
 - A citation site `…word<digits>` becomes `[^<digits>]` in the content text, after the word and before any
   following punctuation (`surcharge1.` → `surcharge[^1].`). The run is one citation: `119` is citation 119,
   never 11 and 9. A site whose run exceeds the number of references refuses and is named in the report; the
@@ -229,3 +235,7 @@ Found with the first content-plus-doc pair (2026-11-28):
     `X.md`); the pair is found automatically or with `--text`.
 15. The docx export writes list items with `*` and drops spaces around code-span words; both are reported
     artifact tolerances of the pair alignment, never silent (2026-11-28).
+16. A run of one to four digits in the doc stream after a math pair is a citation site, inserted after the
+    math span (a citation glued to a formula, the pair form of `$x$28`).
+17. In pair mode `--cite-style` and `--keep` have no effect (the content text decides), `--no-refs` is a usage
+    error, and the image-def lines are stripped before the reference list is parsed (2026-11-28).
