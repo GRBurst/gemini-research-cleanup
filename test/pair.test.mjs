@@ -263,6 +263,13 @@ test("pair.align.refusals: the no-digit guard on the content (Qwen3 vs Qwen is a
   assert.deepEqual(a.sites.map((s) => s.n), ["3"]);
 });
 
+test("pair.align.refusals: a leading digit run is a difference, not a site; a zero-padded run is not a digit run", () => {
+  // doc-only never glues a citation at the start of a token (GLUED_AFTER requires a preceding character),
+  // and a digit run starting with 0 is not a reference number (inRange rejects it)
+  assert.equal(alignT("12a\n", "a\n").reason, "different token");
+  assert.equal(alignT("word012.\n", "word.\n").reason, "different token");
+});
+
 test("pair.align.refusals: the artifact shapes match (span with and without the site, list marker)", () => {
   const a = alignT("a(bcdef)g2.\n", "a (bc def) g.\n");
   assert.equal(a.ok, true);

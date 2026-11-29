@@ -157,8 +157,11 @@ export function tokenize(text) {
 function splitSite(D, C) {
   const L = D.length - C.length;
   if (L < 1 || L > 4 || /\d/.test(C)) return null;
-  for (let s = 0; s <= C.length; s++) {
-    if (D.slice(0, s) + D.slice(s + L) === C && /^\d+$/.test(D.slice(s, s + L))) return { stemLen: s, digits: D.slice(s, s + L) };
+  // s starts at 1: a citation is never glued before the word (doc-only's GLUED_AFTER needs a
+  // preceding character), and a digit run never starts with 0 (inRange rejects it)
+  for (let s = 1; s <= C.length; s++) {
+    const d = D.slice(s, s + L);
+    if (d[0] !== "0" && D.slice(0, s) + D.slice(s + L) === C && /^\d+$/.test(d)) return { stemLen: s, digits: d };
   }
   return null;
 }
@@ -314,14 +317,11 @@ export function align(doc, content) {
       if (i + 1 < doc.length && doc[i + 1].type === "cite" && C.text.startsWith(D.text)) {
         const P = C.text.slice(D.text.length);
         if (!/\d/.test(P)) {
+          // P is always non-empty here: the D.text === C.text fast path above already advanced
+          // identical tokens, so a mid-sentence group (P === "") is reached through the (cite, other)
+          // branch instead. The only live form is the absorbed punctuation below (B2).
           const g = doc[i + 1];
           const entry = { ids: g.ids, group: g.text, docLine: g.line, docStart: g.start, docToken: g.text };
-          if (P === "") {
-            inserts.push({ ...entry, afterIndex: j });
-            i += 2;
-            j += 1;
-            continue;
-          }
           if (i + 2 < doc.length && doc[i + 2].text === P) {
             inserts.push({ ...entry, afterIndex: j, stemLen: D.text.length });
             i += 3;
