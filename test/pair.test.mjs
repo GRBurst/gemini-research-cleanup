@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tokenize, align, buildPairBody, undoPair, finalizePair, PAIR_OPEN, PAIR_CLOSE } from "../src/pair.mjs";
 import { cleanPair, cleanDocument } from "../src/clean.mjs";
-import { rawPair, rawDoc, scratch, write, read, join } from "./fixtures.mjs";
+import { rawPair, rawDoc, cleanRefs, scratch, write, read, existsSync, join } from "./fixtures.mjs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
 
@@ -722,4 +722,40 @@ test("cli.pair.no-refs-stdout: a pair doc without a list says 'no reference list
   const r = runCli(["apply", "--text", c, p, "--dry-run"]);
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.stdout.includes("no reference list: body only"), r.stdout);
+});
+
+// ── CLI: auto-pairing, the pair dry-run, doc-only regression (T9) ───────────────────
+
+test("cli.pair.auto: X.docx.md with its X.md next to it pairs automatically", () => {
+  const d = scratch();
+  const c = write(d, "R.md", PAIR.content);
+  const p = write(d, "R.docx.md", PAIR.doc);
+  const o = join(d, "o.md");
+  const r = runCli(["apply", p, "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(o), EXPECTED);
+  assert.ok(r.stdout.includes(`paired with: ${c} (content export)`), r.stdout);
+});
+
+test("cli.pair.dry-run: a pair dry-run diffs the content export against the output and writes nothing", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const o = join(d, "o.md");
+  const r = runCli(["apply", "--text", c, p, "--dry-run", "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(o), false, "nothing is written");
+  const lines = r.stdout.split("\n");
+  assert.ok(lines.includes(`--- ${c}`) && lines.includes(`+++ ${c} (cleaned)`), r.stdout);
+  assert.ok(lines.includes("-| one | two |") && lines.includes("+| one[^2] | two |"), r.stdout);
+  assert.ok(lines.includes("+## Works cited"), r.stdout);
+});
+
+test("cli.pair.docx-alone: a lone X.docx.md without its neighbor runs doc-only, unchanged", () => {
+  const d = scratch();
+  const f = write(d, "L.docx.md", rawDoc("# **Title**\n\nA claim.\n"));
+  const o = join(d, "o.md");
+  const r = runCli(["apply", f, "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(o), `# Title\n\nA claim.\n\n${cleanRefs(["Alpha"])}`);
 });

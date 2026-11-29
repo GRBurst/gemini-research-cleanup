@@ -73,14 +73,21 @@ export async function apply(argv, io) {
   const reports = [];
   for (const f of files) {
     const path = resolve(io.cwd, f);
-    if (opts.text) {
-      // pair mode (spec §Two exports): no config, no math.json; the overrides come from the doc stem
+    // pair mode (spec §Two exports): an explicit --text, or automatically when the input ends
+    // .docx.md and the file with the same name minus .docx sits next to it
+    let textGiven = opts.text ?? null;
+    if (!textGiven && basename(f).endsWith(".docx.md")) {
+      const neighbor = join(dirname(f), basename(f).slice(0, -8) + ".md");
+      if (existsSync(neighbor)) textGiven = neighbor;
+    }
+    if (textGiven) {
+      // no config, no math.json; the overrides come from the doc stem
       const stem = stemOf(f);
       const workDir = workDirOf(f, io.cwd, opts.workDir);
       const overrides = loadJson(sidecarPath(workDir, stem, ".overrides.json"));
       if (!overrides.ok) return usage(io, overrides.message);
       const docRaw = readFileSync(path, "utf8");
-      const contentRaw = readFileSync(textPath, "utf8");
+      const contentRaw = readFileSync(resolve(io.cwd, textGiven), "utf8");
       const result = cleanPair(docRaw, contentRaw, { overrides: overrides.value });
       if (!result.ok) {
         io.stderr(`gdr-clean: ${f}: ${result.message}\n`);
@@ -88,8 +95,13 @@ export async function apply(argv, io) {
         status = 1;
         continue;
       }
-      io.stdout(formatReport(f, { paired: opts.text, ...result.report }));
-      reports.push({ file: f, paired: opts.text, ...result.report });
+      io.stdout(formatReport(f, { paired: textGiven, ...result.report }));
+      reports.push({ file: f, paired: textGiven, ...result.report });
+      if (opts.dryRun) {
+        // the output body derives from the content export: that is the diff that proves footnotes only
+        const diff = unifiedDiff(normalizeEol(contentRaw), result.output);
+        io.stdout(diff === "" ? "no changes\n" : `--- ${textGiven}\n+++ ${textGiven} (cleaned)\n${diff}`);
+      }
       const target = targetOf(opts, f, path, io.cwd);
       if (target) {
         mkdirSync(dirname(target), { recursive: true });
