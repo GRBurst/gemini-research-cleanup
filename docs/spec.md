@@ -134,7 +134,10 @@ content export is the text the doc export is about, so it decides what a glued d
   an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
   backticks; a table rule line (cells holding only `-` and `:`) is one token. Walking the doc stream against
   the content stream, a doc token matches when it equals the content token, when it is the content token plus
-  a trailing run of one to four digits (a citation site), or when both are math spans. The doc export's
+  a trailing run of one to four digits (a citation site), or when both are math spans. Two docx artifact
+  tolerances apply, each reported: a lone `*`, `-` or `+` token matches any of the others (a list marker), and a
+  doc token (minus a citation run) matches two or more consecutive content tokens when it equals them with all
+  spaces removed (the docx export drops spaces around code-span words). The doc export's
   works-cited section (from its `#### **Works cited**` heading to the end of the file) has no counterpart and
   is skipped. Any other difference — an extra, missing or different token, or a trailing run of five or more
   digits — refuses and prints the first difference with the line and context in both files.
@@ -149,7 +152,8 @@ content export is the text the doc export is about, so it decides what a glued d
   cited`, `[^n]: Title, <url>` lines) and appended after the content body, which keeps its own source tables
   or notes.
 - A pair is deterministic: the same two files always give the same output. `--dry-run` and `--report` work as
-  in the doc-only mode; the report's `file` is the doc export and a `paired` field names the content export.
+  in the doc-only mode; the report's `file` is the doc export, a `paired` field names the content export, and
+  the artifact matches are listed with their kind, line and text.
 
 ## The prose check
 
@@ -223,3 +227,5 @@ Found with the first content-plus-doc pair (2026-11-28):
     exports).
 14. The doc export is the content export's file name with `.docx` before the `.md` (`X.docx.md` next to
     `X.md`); the pair is found automatically or with `--text`.
+15. The docx export writes list items with `*` and drops spaces around code-span words; both are reported
+    artifact tolerances of the pair alignment, never silent (2026-11-28).
