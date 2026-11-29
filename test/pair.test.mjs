@@ -265,6 +265,16 @@ test("pair.align.refusals: the no-digit guard on the content (Qwen3 vs Qwen is a
   assert.deepEqual(a.sites.map((s) => s.n), ["3"]);
 });
 
+test("pair.align.matches: an owner-asserted [^n] absorbs the doc's digits on a digit-bearing stem (the override escape hatch)", () => {
+  // the site form keeps its no-digit guard on the content (never guess), but the already-cited form is the
+  // spec's named fix ("the fix is an override in the content text") and must work for version-like names
+  assert.equal(alignT("5.x2.\n", "5.x.\n").reason, "different token"); // no override: still refused
+  const a = alignT("5.x2.\n", "5.x[^2].\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.sites, []);
+  assert.equal(alignT("5.x3.\n", "5.x[^2].\n").reason, "different token"); // the digits must match the assertion
+});
+
 test("pair.align.refusals: a leading digit run is a difference, not a site; a zero-padded run is not a digit run", () => {
   // doc-only never glues a citation at the start of a token (GLUED_AFTER requires a preceding character),
   // and a digit run starting with 0 is not a reference number (inRange rejects it)

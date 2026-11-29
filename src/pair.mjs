@@ -176,13 +176,17 @@ function splitLong(D, C) {
   return false;
 }
 
-// C = stem + [^d] + P, D = stem + d + P: the owner-asserted already-cited form (spec §Overrides)
+// C = stem + [^d] + P, D = stem + d + P: the owner-asserted already-cited form (spec §Overrides).
+// No no-digit guard on the stem: this is the spec's named fix for exactly the version-like names the
+// site guard refuses ("the fix is an override in the content text"); the owner asserts the split, so the
+// tool never guesses. The suffix must still hold no digit (an asserted [^d] must absorb the doc's run
+// exactly).
 function splitAlreadyCited(D, C) {
   const m = /\[\^(\d{1,4})\]/.exec(C);
   if (!m) return false;
   const stem = C.slice(0, m.index);
   const P = C.slice(m.index + m[0].length);
-  return D === stem + m[1] + P && !/\d/.test(stem) && !/\d/.test(P);
+  return D === stem + m[1] + P && !/\d/.test(P);
 }
 
 // a doc token (minus its trailing 1-4 digit citation run, when present) equals the concatenation of
