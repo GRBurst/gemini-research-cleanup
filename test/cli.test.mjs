@@ -24,7 +24,7 @@ test("cli.help: --help prints usage on stdout and exits 0", () => {
 
 test("cli.help.options: --help names every option of apply and extract", () => {
   const r = runCli(["--help"]);
-  for (const option of ["--work-dir", "-o", "--out-dir", "--in-place", "--dry-run", "--report", "--cite-style", "--keep", "--no-refs"]) {
+  for (const option of ["--work-dir", "-o", "--out-dir", "--in-place", "--dry-run", "--report", "--cite-style", "--keep", "--no-refs", "--text"]) {
     assert.ok(r.stdout.includes(option), `${option}\n${r.stdout}`);
   }
 });

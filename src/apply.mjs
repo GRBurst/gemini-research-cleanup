@@ -3,12 +3,12 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { normalizeEol, slugify } from "./text.mjs";
 import { parseArgs } from "./args.mjs";
-import { cleanDocument } from "./clean.mjs";
+import { cleanDocument, cleanPair } from "./clean.mjs";
 import { formatReport } from "./report.mjs";
 import { unifiedDiff } from "./diff.mjs";
 import { loadJson, sidecarPath, stemOf, workDirOf } from "./sidecars.mjs";
 
-const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs"];
+const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs", "--text"];
 
 const CITE_STYLES = ["auto", "word", "tag"];
 
@@ -44,6 +44,18 @@ export async function apply(argv, io) {
   if (!parsed.ok) return usage(io, parsed.message);
   const { opts, files } = parsed;
   if (files.length === 0) return usage(io, "no input file");
+  if (opts.text && files.length !== 1) {
+    return usage(io, "--text names the content export paired with the single doc export input; give exactly one input");
+  }
+  let textPath = null;
+  if (opts.text) {
+    textPath = resolve(io.cwd, opts.text);
+    if (!existsSync(textPath)) return usage(io, `no such file: ${opts.text}`);
+    if (textPath === resolve(io.cwd, files[0])) return usage(io, "--text names the input itself; the content export is a different file");
+  }
+  if (opts.text && opts.noRefs) {
+    return usage(io, "--no-refs does not apply to a pair: the doc export's reference list is used");
+  }
   if (!opts.out && !opts.outDir && !opts.inPlace && !opts.dryRun) {
     return usage(io, "give one of -o <file>, --out-dir <dir>, --in-place or --dry-run (the input is never overwritten by default)");
   }
@@ -61,6 +73,30 @@ export async function apply(argv, io) {
   const reports = [];
   for (const f of files) {
     const path = resolve(io.cwd, f);
+    if (opts.text) {
+      // pair mode (spec §Two exports): no config, no math.json; the overrides come from the doc stem
+      const stem = stemOf(f);
+      const workDir = workDirOf(f, io.cwd, opts.workDir);
+      const overrides = loadJson(sidecarPath(workDir, stem, ".overrides.json"));
+      if (!overrides.ok) return usage(io, overrides.message);
+      const docRaw = readFileSync(path, "utf8");
+      const contentRaw = readFileSync(textPath, "utf8");
+      const result = cleanPair(docRaw, contentRaw, { overrides: overrides.value });
+      if (!result.ok) {
+        io.stderr(`gdr-clean: ${f}: ${result.message}\n`);
+        reports.push({ file: f, refused: { code: result.code, message: result.message } });
+        status = 1;
+        continue;
+      }
+      io.stdout(formatReport(f, { paired: opts.text, ...result.report }));
+      reports.push({ file: f, paired: opts.text, ...result.report });
+      const target = targetOf(opts, f, path, io.cwd);
+      if (target) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, result.output);
+      }
+      continue;
+    }
     const config = loadConfig(dirname(path));
     if (!config.ok) return usage(io, config.message);
     const stem = stemOf(f);

@@ -12,6 +12,7 @@ const OPTIONS = {
   "--cite-style": { key: "citeStyle", value: true },
   "--keep": { key: "keep", value: true, many: true },
   "--no-refs": { key: "noRefs" },
+  "--text": { key: "text", value: true },
 };
 
 /**

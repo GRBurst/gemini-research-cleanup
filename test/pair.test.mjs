@@ -631,3 +631,95 @@ test("pair.clean.overrides: an override applies to the content text and a ref li
   assert.deepEqual(r.report.overrides, [{ from: "cost", to: "cost[^11]", matches: 2 }]);
   assert.deepEqual(r.report.cited, [11]);
 });
+
+// ── CLI: --text (T8) ─────────────────────────────────────────────────────────────────
+
+import { runCli } from "./helpers.mjs";
+
+test("cli.pair.text-usage: --text wants exactly one input, an existing other file, and no --no-refs", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const o = join(d, "o.md");
+
+  const two = runCli(["apply", p, p, "--text", c, "-o", o]);
+  assert.equal(two.status, 2, two.stderr);
+  assert.ok(two.stderr.includes("exactly one input"), two.stderr);
+
+  const self = runCli(["apply", p, "--text", p, "-o", o]);
+  assert.equal(self.status, 2, self.stderr);
+  assert.ok(self.stderr.includes("names the input itself"), self.stderr);
+
+  const missing = runCli(["apply", p, "--text", join(d, "nope.md"), "-o", o]);
+  assert.equal(missing.status, 2, missing.stderr);
+  assert.ok(missing.stderr.includes("nope.md"), missing.stderr);
+
+  const noRefs = runCli(["apply", p, "--text", c, "--no-refs", "-o", o]);
+  assert.equal(noRefs.status, 2, noRefs.stderr);
+  assert.ok(noRefs.stderr.includes("--no-refs does not apply to a pair"), noRefs.stderr);
+});
+
+test("cli.pair.option-no-effect: --cite-style and --keep with a pair are silently ignored", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const o1 = join(d, "o1.md");
+  const o2 = join(d, "o2.md");
+  const r1 = runCli(["apply", "--text", c, p, "-o", o1]);
+  assert.equal(r1.status, 0, r1.stderr);
+  const r2 = runCli(["apply", "--cite-style", "word", "--keep", "foo", "--text", c, p, "-o", o2]);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.equal(read(o2), read(o1));
+});
+
+test("cli.pair.happy: apply --text cleans the pair; stdout lists the paired file and the artifact matches", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const o = join(d, "o.md");
+  const beforeC = read(c);
+  const beforeP = read(p);
+  const r = runCli(["apply", "--text", c, p, "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(o), EXPECTED);
+  assert.equal(read(c), beforeC, "the content input is untouched");
+  assert.equal(read(p), beforeP, "the doc input is untouched");
+  assert.ok(r.stdout.includes(`paired with: ${c} (content export)`), r.stdout);
+  assert.ok(
+    r.stdout.includes('artifacts: span @ doc line 11: "a(bcdef)g2.", list-marker @ doc line 13: "*", list-marker @ doc line 14: "*"'),
+    r.stdout,
+  );
+});
+
+test("cli.pair.report: --report JSON carries file (the doc as given), paired (the content as given), cited and artifacts", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const rep = join(d, "rep.json");
+  const r = runCli(["apply", "--text", c, p, "-o", join(d, "o.md"), "--report", rep]);
+  assert.equal(r.status, 0, r.stderr);
+  const reports = JSON.parse(read(rep));
+  assert.equal(reports[0].file, p);
+  assert.equal(reports[0].paired, c);
+  assert.deepEqual(reports[0].cited, [2, 3]);
+  assert.deepEqual(reports[0].artifacts, [
+    { kind: "span", line: 11, text: "a(bcdef)g2." },
+    { kind: "list-marker", line: 13, text: "*" },
+    { kind: "list-marker", line: 14, text: "*" },
+  ]);
+});
+
+test("cli.pair.usage-text: --help names --text", () => {
+  const r = runCli(["--help"]);
+  assert.equal(r.status, 0);
+  assert.ok(r.stdout.includes("--text"), r.stdout);
+});
+
+test("cli.pair.no-refs-stdout: a pair doc without a list says 'no reference list: body only'", () => {
+  const d = scratch();
+  const c = write(d, "C.md", "# T\n\nA claim.\n");
+  const p = write(d, "D.md", "# **T**\n\nA claim.\n"); // no works-cited heading
+  const r = runCli(["apply", "--text", c, p, "--dry-run"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes("no reference list: body only"), r.stdout);
+});

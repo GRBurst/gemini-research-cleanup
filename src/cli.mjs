@@ -19,6 +19,8 @@ options:
            --cite-style auto|word|tag   how citations are recognised (default auto)
            --keep <token>     a name whose digits are not a citation (repeatable)
            --no-refs          accept an export without a reference list
+           --text <file>      pair: the content export for the single doc export input — no math.json, no
+                              vision step (also found automatically: X.md next to X.docx.md)
 
 exit status: 0 done, 1 refused, 2 usage error`;
 

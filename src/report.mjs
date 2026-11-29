@@ -11,8 +11,10 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
  */
 export function formatReport(file, r) {
   const lines = [];
+  if (r.paired) lines.push(`${file}: paired with: ${r.paired} (content export)`);
   if (r.noRefs) {
-    lines.push(`${file}: no reference list (--no-refs): escapes and headings only`);
+    // the doc-only wording names --no-refs, an option a pair cannot take (amendment 17)
+    lines.push(r.paired ? `${file}: no reference list: body only` : `${file}: no reference list (--no-refs): escapes and headings only`);
   } else {
     const uncited = r.uncited.length ? ` (${r.uncited.join(", ")})` : "";
     lines.push(`${file}: ${plural(r.references, "reference")}, ${r.cited.length} cited, ${r.uncited.length} uncited${uncited}`);
@@ -31,5 +33,8 @@ export function formatReport(file, r) {
   lines.push(`  lint: ${r.lint.length}`);
   for (const l of r.lint) lines.push(`    line ${l.line}: ${l.kind}: ${l.text}`);
   lines.push(`  prose check: ${r.noRefs ? "not applicable (no citations added)" : "ok"}`);
+  if (r.artifacts && r.artifacts.length) {
+    lines.push(`  artifacts: ${r.artifacts.map((a) => `${a.kind} @ doc line ${a.line}: ${JSON.stringify(a.text)}`).join(", ")}`);
+  }
   return `${lines.join("\n")}\n`;
 }
