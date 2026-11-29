@@ -146,3 +146,173 @@ export function tokenize(text) {
   }
   return { tokens };
 }
+
+// D = stem + digits(1-4) + suffix, C = stem + suffix, no digit in C (a citation site)
+function splitSite(D, C) {
+  const L = D.length - C.length;
+  if (L < 1 || L > 4 || /\d/.test(C)) return null;
+  for (let s = 0; s <= C.length; s++) {
+    if (D.slice(0, s) + D.slice(s + L) === C && /^\d+$/.test(D.slice(s, s + L))) return { stemLen: s, digits: D.slice(s, s + L) };
+  }
+  return null;
+}
+
+// the same shape with a trailing run of 5+ digits: a refusal, not a site
+function splitLong(D, C) {
+  const L = D.length - C.length;
+  if (L < 5 || /\d/.test(C)) return false;
+  for (let s = 0; s <= C.length; s++) {
+    if (D.slice(0, s) + D.slice(s + L) === C && /^\d+$/.test(D.slice(s, s + L))) return true;
+  }
+  return false;
+}
+
+// C = stem + [^d] + P, D = stem + d + P: the owner-asserted already-cited form (spec §Overrides)
+function splitAlreadyCited(D, C) {
+  const m = /\[\^(\d{1,4})\]/.exec(C);
+  if (!m) return false;
+  const stem = C.slice(0, m.index);
+  const P = C.slice(m.index + m[0].length);
+  return D === stem + m[1] + P && !/\d/.test(stem) && !/\d/.test(P);
+}
+
+// a doc token (minus its trailing 1-4 digit citation run, when present) equals the concatenation of
+// >= 2 consecutive content tokens with all spaces removed (the docx export drops them; amendment 15)
+function trySpan(D, content, j) {
+  let a = D.length;
+  while (a > 0 && !/\d/.test(D[a - 1])) a--;
+  let b = a;
+  while (b > 0 && /\d/.test(D[b - 1])) b--;
+  let base = D;
+  let digits = "";
+  let suffix = "";
+  if (b < a && a - b <= 4) {
+    digits = D.slice(b, a);
+    suffix = D.slice(a);
+    base = D.slice(0, b) + suffix;
+  }
+  let acc = "";
+  for (let m = j; m < content.length; m++) {
+    acc += content[m].text.replace(/\s+/g, "");
+    if (acc.length > base.length) break; // each added token lengthens the concatenation: at most one match
+    if (acc === base && m - j + 1 >= 2) return { k: m - j + 1, last: m, digits, suffix };
+  }
+  return null;
+}
+
+/**
+ * Walk the doc token stream against the content token stream (the alignment oracle, spec §Two exports).
+ * @returns {{ ok: true, sites: {n: string, stemLen: number, contentIndex: number, docLine: number,
+ *   docStart: number, docToken: string}[],
+ *   groups: {ids: number[], group: string, contentIndex: number, docLine: number, docStart: number}[],
+ *   inserts: {ids: number[], group: string, afterIndex: number, docLine: number, docStart: number,
+ *   docToken: string, stemLen?: number}[],
+ *   formulas: {n: number, docLine: number}[],
+ *   artifacts: {kind: "list-marker"|"span", line: number, text: string}[] }
+ * | { ok: false, code: "alignment", reason: string, docIndex: number, contentIndex: number,
+ *   docLine: number, contentLine: number }}
+ */
+export function align(doc, content) {
+  const sites = [];
+  const groups = [];
+  const inserts = [];
+  const formulas = [];
+  const artifacts = [];
+  const lineAt = (toks, idx) => (idx < toks.length ? toks[idx].line : toks.length ? toks[toks.length - 1].line : 1);
+  const refuse = (reason, di, ci) => ({
+    ok: false,
+    code: "alignment",
+    reason,
+    docIndex: di,
+    contentIndex: ci,
+    docLine: lineAt(doc, di),
+    contentLine: lineAt(content, ci),
+  });
+  let i = 0;
+  let j = 0;
+  while (i < doc.length || j < content.length) {
+    if (i >= doc.length) return refuse("extra content token", doc.length, j);
+    const D = doc[i];
+    if (j >= content.length) return refuse("extra doc token", i, content.length);
+    const C = content[j];
+    if (D.type === "image" && C.type === "math" || D.type === "math" && C.type === "math") {
+      // (image, math) records the formula; (math, math) matches without text equality ("both are math spans")
+      if (D.type === "image") formulas.push({ n: D.n, docLine: D.line });
+      const mathIdx = j;
+      i++;
+      j++;
+      // a citation glued to a formula: a pure 1-4 digit run next in the doc is a site at the math token's end (amendment 16)
+      if (i < doc.length && doc[i].type === "run" && /^\d{1,4}$/.test(doc[i].text)) {
+        sites.push({
+          n: doc[i].text,
+          stemLen: C.text.length,
+          contentIndex: mathIdx,
+          docLine: doc[i].line,
+          docStart: doc[i].start,
+          docToken: doc[i].text,
+        });
+        i++;
+      }
+      continue;
+    }
+    if (D.type === "rule" && C.type === "rule") {
+      if (D.text === C.text) {
+        i++;
+        j++;
+        continue;
+      }
+      return refuse("different token", i, j);
+    }
+    if (D.type === "list" && C.type === "list") {
+      // a list marker matches any of * - + (amendment 15), reported, never silent
+      artifacts.push({ kind: "list-marker", line: D.line, text: D.text });
+      i++;
+      j++;
+      continue;
+    }
+    if (D.type === "run" && C.type === "run") {
+      if (D.text === C.text) {
+        i++;
+        j++;
+        continue;
+      }
+      const site = splitSite(D.text, C.text);
+      if (site) {
+        sites.push({ n: site.digits, stemLen: site.stemLen, contentIndex: j, docLine: D.line, docStart: D.start, docToken: D.text });
+        i++;
+        j++;
+        continue;
+      }
+      if (splitLong(D.text, C.text)) return refuse("trailing run of 5+ digits", i, j);
+      // the span is tried only after the single-token forms (site, long)
+      const sp = trySpan(D.text, content, j);
+      if (sp) {
+        artifacts.push({ kind: "span", line: D.line, text: D.text });
+        if (sp.digits) {
+          const lastTok = content[sp.last];
+          // a site on the span's last token, before its absorbed suffix (the subscriptions33. shape)
+          sites.push({
+            n: sp.digits,
+            stemLen: lastTok.text.length - sp.suffix.length,
+            contentIndex: sp.last,
+            docLine: D.line,
+            docStart: D.start,
+            docToken: D.text,
+          });
+        }
+        i++;
+        j += sp.k;
+        continue;
+      }
+      if (splitAlreadyCited(D.text, C.text)) {
+        i++;
+        j++;
+        continue;
+      }
+      return refuse("different token", i, j);
+    }
+    // everything else, incl. a cite token on either side until the cite rules land (T3)
+    return refuse("different token", i, j);
+  }
+  return { ok: true, sites, groups, inserts, formulas, artifacts };
+}

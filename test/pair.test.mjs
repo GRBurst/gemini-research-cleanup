@@ -2,9 +2,14 @@
 // Synthetic fixtures only (spec §Two exports, plan two-exports).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize } from "../src/pair.mjs";
+import { tokenize, align } from "../src/pair.mjs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
+
+// align over tokenized texts; the doc side is the first argument (plan two-exports).
+const alignT = (doc, content) => align(tokenize(doc).tokens, tokenize(content).tokens);
+
+const SITES = (a) => a.sites.map((s) => [s.n, s.stemLen, s.contentIndex, s.docLine, s.docToken]);
 
 test("pair.tokenize.math: a $…$ span is one token; a display span may hold lines", () => {
   const src = "the rate is $x = y$ here.\n";
@@ -92,6 +97,86 @@ test("pair.tokenize.tokens: image refs, runs, ** and backticks, cite groups, tab
     assert.equal(tok.offs.length, tok.text.length);
     assert.ok(tok.end >= tok.start, JSON.stringify(tok));
   }
+});
+
+test("pair.align.matches: equal runs advance (an escaped \\$8\\.00 is the content's $8.00 token-wise)", () => {
+  const a = alignT("The surcharge is \\$8\\.00 now.\n", "The surcharge is $8.00 now.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.sites, []);
+  assert.deepEqual(a.formulas, []);
+  assert.deepEqual(a.artifacts, []);
+});
+
+test("pair.align.matches: a content token plus a trailing run of 1-4 digits is a site", () => {
+  const doc = "one two stays3. surcharge119. cost1234. latency)4\n";
+  const a = alignT(doc, "one two stays. surcharge. cost. latency)\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(SITES(a), [
+    ["3", 5, 2, 1, "stays3."],
+    ["119", 9, 3, 1, "surcharge119."],
+    ["1234", 4, 4, 1, "cost1234."],
+    ["4", 8, 5, 1, "latency)4"],
+  ]);
+  assert.equal(a.sites[0].docStart, doc.indexOf("stays3."));
+  assert.equal(a.sites[3].docStart, doc.indexOf("latency)4"));
+});
+
+test("pair.align.matches: a pure digit run after a math pair is a formula site (amendment 16)", () => {
+  const a = alignT("the rate ![][image1]28 is set.\n", "the rate $x = y$ is set.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.formulas, [{ n: 1, docLine: 1 }]);
+  assert.deepEqual(a.sites.map((s) => [s.n, s.stemLen, s.contentIndex, s.docToken]), [["28", 7, 2, "28"]]);
+
+  // (math, math) with a display span: the site lands at the span's end
+  const b = alignT("$$E = m c^2$$5\n", "$$\nE = m c^2\n$$\n");
+  assert.equal(b.ok, true);
+  assert.deepEqual(b.formulas, []);
+  assert.deepEqual(b.sites.map((s) => [s.n, s.stemLen, s.contentIndex]), [["5", 15, 0]]);
+
+  // a 5+ digit run after a math pair is no site: it falls into the ordinary run comparison
+  const c = alignT("x ![][image1]56789 y\n", "x $y$ z\n");
+  assert.equal(c.ok, false);
+  assert.equal(c.code, "alignment");
+  assert.equal(c.reason, "different token");
+});
+
+test("pair.align.matches: a list marker matches any list marker and is reported (amendment 15)", () => {
+  const a = alignT("* item\n+ item2\n", "- item\n- item\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.artifacts, [
+    { kind: "list-marker", line: 1, text: "*" },
+    { kind: "list-marker", line: 2, text: "+" },
+  ]);
+  assert.deepEqual(a.sites.map((s) => [s.n, s.docLine]), [["2", 2]]);
+});
+
+test("pair.align.matches: a doc token merging content tokens is a span (amendment 15)", () => {
+  const a = alignT("a(bcdef)g2.\n", "a (bc def) g.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.artifacts, [{ kind: "span", line: 1, text: "a(bcdef)g2." }]);
+  assert.deepEqual(SITES(a), [["2", 1, 3, 1, "a(bcdef)g2."]]);
+
+  // without the citation run the span matches but records no site
+  const b = alignT("a(bcdef)g.\n", "a (bc def) g.\n");
+  assert.equal(b.ok, true);
+  assert.deepEqual(b.artifacts, [{ kind: "span", line: 1, text: "a(bcdef)g." }]);
+  assert.deepEqual(b.sites, []);
+});
+
+test("pair.align.matches: image to math and math to math advance; rule to rule; doc lines are kept", () => {
+  const a = alignT("![][image1] after\n", "$x = y$ after\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.formulas, [{ n: 1, docLine: 1 }]);
+  assert.deepEqual(a.sites, []);
+
+  const b = alignT("$$E = m c^2$$\n| - | - |\n", "$$\nE = m c^2\n$$\n| - | - |\n");
+  assert.equal(b.ok, true);
+  assert.deepEqual(b.sites, []);
+  assert.deepEqual(b.artifacts, []);
+
+  const c = alignT("alpha\nbeta2 gamma\n", "alpha\nbeta gamma\n");
+  assert.equal(c.ok, true);
+  assert.deepEqual(c.sites.map((s) => [s.n, s.docLine, s.docStart]), [["2", 2, 6]]);
 });
 
 test("pair.tokenize.list: a lone * - + is a list token; a marker glued to text is not (amendment 15)", () => {
