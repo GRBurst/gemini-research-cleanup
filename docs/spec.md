@@ -151,6 +151,10 @@ content export is the text the doc export is about, so it decides what a glued d
   following punctuation (`surcharge1.` → `surcharge[^1].`). The run is one citation: `119` is citation 119,
   never 11 and 9. A site whose run exceeds the number of references refuses and is named in the report; the
   fix is an override in the content text (`{"cost": "cost[^11]"}`) or in the source.
+- A content token that already holds a digit is never split into name and site automatically (version-like
+  names refuse). The exception is the owner's assertion: content that holds `[^n]` at the spot (through an
+  override) matches a doc token that is exactly the stem, the run of `n`, and a digit-free suffix; the doc's
+  run is consumed and nothing is inserted. An owner's assertion is not a guess.
 - A `[cite: a, b]` group in the doc export that the content export does not hold produces `[^a][^b]` after
   the preceding token; if the content export holds the same literal group, the tokens match and the group is
   converted in place as in the doc-only mode.
@@ -239,3 +243,6 @@ Found with the first content-plus-doc pair (2026-11-28):
     math span (a citation glued to a formula, the pair form of `$x$28`).
 17. In pair mode `--cite-style` and `--keep` have no effect (the content text decides), `--no-refs` is a usage
     error, and the image-def lines are stripped before the reference list is parsed (2026-11-28).
+18. The owner-asserted `[^n]` absorbs the doc's digit run even on a stem that holds digits (version-like
+    names such as `Fable 5.x` are precisely where the override is the named fix); the automatic site form
+    still requires a digit-free content token (2026-11-30).
