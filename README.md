@@ -54,6 +54,24 @@ Two phases, because the formula images need eyes and the tool itself stays deter
 An export without images needs no `extract`; one without a reference list is refused unless you pass `--no-refs` (then
 only escapes and headings are cleaned, and the report says so).
 
+## Two exports: one command
+
+If you exported the research twice — a **content export** (formulas as LaTeX, code in backticks, no
+citations, no works cited) and a **doc export** (the raw format) — the pair needs no `math.json` and no
+vision step; the content text decides which glued digit is a citation.
+
+    gdr-clean apply "My Report.docx.md" -o my-report.md              # with "My Report.md" next to it
+    gdr-clean apply --text "My Report.md" "My Report.docx.md" -o my-report.md
+
+The output body is the content export with `[^n]` footnotes where the doc export glues digits; the works
+cited is the doc export's list. The doc export's images are not decoded, and the prose check proves that
+only footnotes changed. Two docx artifact tolerances apply and are reported, never silent: a lone `*`, `-`
+or `+` (a list marker) matches any of the others, and a doc token that the docx export merged from two or
+more content tokens (it drops the spaces around code-span words) matches them — each is listed in the
+report with its kind, line and text. Any other token the two exports disagree on is a refusal that names
+the first difference in both files (a section present in one export and absent from the other is such a
+difference).
+
 ## Citations that are not obvious
 
 The tool never guesses.

@@ -22,3 +22,7 @@ test("readme.workflow: names both commands, the sidecars and the exit codes", ()
 test("readme.scope: points takeout exports elsewhere in one line", () => {
   assert.ok(/[^.]*takeout[^.]*separate[^.]*\./i.test(readme));
 });
+
+test("readme.pair: names the pair as the one-command path, the auto-pair and the artifact tolerances", () => {
+  for (const part of ["--text", ".docx.md", "one command", "artifact"]) assert.ok(readme.includes(part), part);
+});

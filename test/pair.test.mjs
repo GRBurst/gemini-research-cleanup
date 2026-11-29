@@ -759,3 +759,35 @@ test("cli.pair.docx-alone: a lone X.docx.md without its neighbor runs doc-only, 
   assert.equal(r.status, 0, r.stderr);
   assert.equal(read(o), `# Title\n\nA claim.\n\n${cleanRefs(["Alpha"])}`);
 });
+
+// ── close-out: determinism, already-clean (T10) ─────────────────────────────────────
+
+test("pair.deterministic: the same pair gives the same output; the CLI is deterministic too (P2)", () => {
+  const r1 = cleanPair(PAIR.doc, PAIR.content);
+  const r2 = cleanPair(PAIR.doc, PAIR.content);
+  assert.ok(r1.ok && r2.ok, r1.message);
+  assert.equal(r1.output, r2.output);
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const o1 = join(d, "o1.md");
+  const o2 = join(d, "o2.md");
+  const a = runCli(["apply", "--text", c, p, "-o", o1]);
+  const b = runCli(["apply", "--text", c, p, "-o", o2]);
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.equal(read(o1), read(o2));
+});
+
+test("pair.already-clean: the pair output is recognized as already clean by the doc-only mode", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const p = write(d, "D.md", PAIR.doc);
+  const o = join(d, "o.md");
+  assert.equal(runCli(["apply", "--text", c, p, "-o", o]).status, 0);
+  const before = read(o);
+  const r = runCli(["apply", o, "--dry-run"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes("already clean"), r.stdout);
+  assert.equal(read(o), before, "nothing changes");
+});

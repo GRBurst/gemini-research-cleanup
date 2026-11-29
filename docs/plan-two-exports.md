@@ -146,12 +146,12 @@ leak discipline above is the stand-in, verified by the owner's check run.
 
 | behaviour | violation planted | must FAIL as | box |
 | --- | --- | --- | --- |
-| alignment refusal (T4) | a doc token absent from the content (`alpha` vs `beta`); a 5-digit run (`word56789.` vs `word.`) | the RED of `pair.align.refusals` before `align` returns refusals; after GREEN, delete the 5-digit guard for one run and watch the same test fail | ☐ |
-| artifact tolerances match (T4) | the span and list-marker shapes refuse as "different token" / "extra content token" (the pre-amendment-15 behaviour) | the T4 RED span/list cases before the rules are in `align`; after GREEN, drop the span rule for one run and watch the same tests fail | ☐ |
-| out-of-range refusal (T5) | a site `120` against 119 references | RED of `pair.insert.out-of-range`; after GREEN, drop the range test in `buildPairBody` for one run and watch it fail | ☐ |
-| paired prose check (T5/T6) | mutate the insertion to drop the suffix handling (`stays[^3].` becomes `stays.[^3]`) | `pair.insert.prose-check` / `pair.clean.happy` must fail with `prose-drift` | ☐ |
-| usage errors (T8) | `--text` with two inputs; `--text` naming the input | RED of `cli.pair.text-usage` before the validation exists (the option is even unknown to `parseArgs`) | ☐ |
-| stale override in a pair (T7) | an override key absent from both the content and the ref lines | RED of `pair.clean.stale` before `cleanPair` counts matches | ☐ |
+| alignment refusal (T4) | a doc token absent from the content (`alpha` vs `beta`); a 5-digit run (`word56789.` vs `word.`) | the RED of `pair.align.refusals` before `align` returns refusals; after GREEN, delete the 5-digit guard for one run and watch the same test fail | ☑ |
+| artifact tolerances match (T4) | the span and list-marker shapes refuse as "different token" / "extra content token" (the pre-amendment-15 behaviour) | the T4 RED span/list cases before the rules are in `align`; after GREEN, drop the span rule for one run and watch the same tests fail | ☑ |
+| out-of-range refusal (T5) | a site `120` against 119 references | RED of `pair.insert.out-of-range`; after GREEN, drop the range test in `buildPairBody` for one run and watch it fail | ☑ |
+| paired prose check (T5/T6) | mutate the insertion to drop the suffix handling (`stays[^3].` becomes `stays.[^3]`) | `pair.insert.prose-check` / `pair.clean.happy` must fail with `prose-drift` | ☑ |
+| usage errors (T8) | `--text` with two inputs; `--text` naming the input | RED of `cli.pair.text-usage` before the validation exists (the option is even unknown to `parseArgs`) | ☑ |
+| stale override in a pair (T7) | an override key absent from both the content and the ref lines | RED of `pair.clean.stale` before `cleanPair` counts matches | ☑ |
 
 ## Coverage gap
 
@@ -557,9 +557,9 @@ Plus `package.json`: `"version": "0.2.0"`.
 One task = one commit = one RED→GREEN→CLEAN step. Check command for every task: `node --test test/*.test.mjs`
 (all green before the commit). Existing tests are preserved; `cli.help.options` (test/cli.test.mjs) is the only
 pre-existing test that changes: its option list gains `"--text"` because the usage text names the new option
-(T8). All tasks start at status **pending**. Commits: `git -c commit.gpgsign=false commit`.
+(T8). All tasks now read **done**; planted-violation boxes are checked. Commits: `git -c commit.gpgsign=false commit`.
 
-### T1 — token stream (status: pending)
+### T1 — token stream (status: done)
 
 - **goal**: `tokenize` produces math / image / cite / rule / list / run tokens with the source offsets
   (`offs`), the source `end`, and file lines; the token stream is invariant under the non-citation
@@ -589,7 +589,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **commit**: `two exports: token stream (math spans, image refs, cite groups, table rules, list markers,
   runs)`
 
-### T2 — alignment: the match walk (status: pending)
+### T2 — alignment: the match walk (status: done)
 
 - **goal**: `align` walks two token streams and records matches, citation sites (incl. a citation glued to
   a formula, amendment 16) and the docx artifact matches (list marker, span — amendment 15, each as an
@@ -630,7 +630,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **commit**: `two exports: alignment walk (equal tokens, citation sites, image-to-math pairs, formula
   sites, artifact matches)`
 
-### T3 — alignment: cite groups (status: pending)
+### T3 — alignment: cite groups (status: done)
 
 - **goal**: a `[cite: a, b]` in the doc is handled in all four shapes: in place (content holds the same
   literal group), after the preceding token (mid-sentence), absorbing the content's trailing punctuation
@@ -650,7 +650,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: alignment cite groups (in place, after the preceding token, suffix absorption)`
 
-### T4 — alignment: refusals (status: pending)
+### T4 — alignment: refusals (status: done)
 
 - **goal**: every other difference refuses with the first difference, the reason, and the line in both
   streams (context is composed by `cleanPair` in T7).
@@ -683,7 +683,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: alignment refusals (first difference, 5+ digit runs, extra tokens)`
 
-### T5 — insertion: `buildPairBody`, the paired prose check, out-of-range (status: pending)
+### T5 — insertion: `buildPairBody`, the paired prose check, out-of-range (status: done)
 
 - **goal**: markers are inserted into the transformed content text at the right offsets; `undoPair` restores
   exactly `contentT` (the paired prose check); `finalizePair` writes `[^n]`; an out-of-range run refuses,
@@ -714,7 +714,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: citation insertion with the paired prose check and the out-of-range refusal`
 
-### T6 — `cleanPair`: the pipeline (status: pending)
+### T6 — `cleanPair`: the pipeline (status: done)
 
 - **goal**: the paired end-to-end run: transform + alignment + insertion + works cited + report, on the
   canonical pair; the doc's images are never decoded (no `math.json`, no `extract`); the image-def lines
@@ -737,7 +737,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: cleanPair pipeline (content body, doc works cited, paired report)`
 
-### T7 — `cleanPair`: refusals and edges (status: pending)
+### T7 — `cleanPair`: refusals and edges (status: done)
 
 - **goal**: the pair's refusals carry the right code and message; overrides, dangling citations and a doc
   without a reference list behave as decided.
@@ -761,7 +761,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: cleanPair refusals (alignment, stale override, dangling, no reference list)`
 
-### T8 — CLI: `--text` (status: pending)
+### T8 — CLI: `--text` (status: done)
 
 - **goal**: `apply --text <content> <doc>` with its usage errors, the `paired` report field, the usage
   text.
@@ -785,7 +785,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: apply --text (usage errors, paired report field, usage text)`
 
-### T9 — CLI: auto-pairing, the pair dry-run, doc-only regression (status: pending)
+### T9 — CLI: auto-pairing, the pair dry-run, doc-only regression (status: done)
 
 - **goal**: `X.docx.md` with `X.md` next to it pairs automatically; the pair dry-run diffs the content
   export against the output; a lone `X.docx.md` runs doc-only, byte-for-byte.
@@ -803,7 +803,7 @@ pre-existing test that changes: its option list gains `"--text"` because the usa
 - **CLEAN**: suite green.
 - **commit**: `two exports: automatic pairing for X.docx.md and the pair dry-run diff`
 
-### T10 — close-out: determinism, README, version (status: pending)
+### T10 — close-out: determinism, README, version (status: done)
 
 - **goal**: Done means for a pair; the README names the pair as the one-command path; the version bumps to
   0.2.0.
