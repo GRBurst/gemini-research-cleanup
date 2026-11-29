@@ -2,7 +2,7 @@
 // Synthetic fixtures only (spec §Two exports, plan two-exports).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize, align } from "../src/pair.mjs";
+import { tokenize, align, buildPairBody, undoPair, finalizePair, PAIR_OPEN, PAIR_CLOSE } from "../src/pair.mjs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
 
@@ -280,6 +280,97 @@ test("pair.align.refusals: what still refuses after amendment 15", () => {
   assert.equal(alignT("a(bcdef)h.\n", "a (bc def) g.\n").reason, "different token"); // no concatenation equals the doc token
   assert.equal(alignT("*\n", "first\n").reason, "different token"); // a lone marker against a non-list token
   assert.equal(alignT("cost.\n", "cost[^9].\n").reason, "different token"); // a content [^n] the doc does not glue
+});
+
+const G = (n) => `\uE002${n}\uE003`;
+const T = (n) => `\uE004${n}\uE005`;
+
+const EMPTY_AL = { sites: [], groups: [], inserts: [], formulas: [], artifacts: [] };
+
+function body(contentT, al, { nrefs, docText = contentT } = {}) {
+  return buildPairBody(contentT, tokenize(contentT).tokens, { ok: true, ...EMPTY_AL, ...al }, { nrefs, docText });
+}
+
+test("pair.insert.sites: markers land at the walk's source offsets, before the suffix, one citation per run", () => {
+  const contentT = "word stays. one and a cost.\n";
+  const r = body(contentT, {
+    sites: [
+      { n: "3", stemLen: 5, contentIndex: 1, docLine: 1, docStart: 5, docToken: "stays3." },
+      { n: "2", stemLen: 3, contentIndex: 2, docLine: 1, docStart: 13, docToken: "one2" },
+      { n: "119", stemLen: 4, contentIndex: 5, docLine: 1, docStart: 20, docToken: "cost119." },
+    ],
+  }, { nrefs: 200 });
+  assert.equal(r.ok, true);
+  assert.equal(r.marked, `word stays${G(3)}. one${G(2)} and a cost${G(119)}.\n`);
+  assert.equal(undoPair(r.marked), contentT);
+  assert.equal(finalizePair(r.marked), "word stays[^3]. one[^2] and a cost[^119].\n");
+  assert.deepEqual(r.converted.map((c) => [c.n, c.kind, c.line, c.token]), [
+    [3, "paired", 1, "stays3."],
+    [2, "paired", 1, "one2"],
+    [119, "paired", 1, "cost119."],
+  ]);
+  for (const c of r.converted) assert.ok(c.context.length > 0, JSON.stringify(c));
+});
+
+test("pair.insert.sites: an escaped char in the span keeps the marker off the backslash", () => {
+  const contentT = "| a\\|b |\n";
+  const r = body(contentT, { sites: [{ n: "5", stemLen: 3, contentIndex: 1, docLine: 1, docStart: 4, docToken: "a|b5" }] }, { nrefs: 10 });
+  assert.equal(r.ok, true);
+  // start + stemLen over the stripped text would land on the backslash (index 5); the walk's offset is 6
+  assert.equal(r.marked, `| a\\|b${G(5)} |\n`);
+  assert.equal(undoPair(r.marked), contentT);
+});
+
+test("pair.insert.groups: in place a PAIR marker; inserts T markers after the preceding token or the stem", () => {
+  const contentT = "Fact [cite: 1, 3] more.\n";
+  const r = body(contentT, { groups: [{ ids: [1, 3], group: "[cite: 1, 3]", contentIndex: 1, docLine: 1, docStart: 5 }] }, { nrefs: 3 });
+  assert.equal(r.ok, true);
+  assert.equal(r.marked, `Fact ${PAIR_OPEN}[cite: 1, 3]${PAIR_CLOSE} more.\n`);
+  assert.equal(undoPair(r.marked), contentT);
+  assert.equal(finalizePair(r.marked), "Fact [^1][^3] more.\n");
+  assert.deepEqual(r.converted.map((c) => [c.n, c.kind]), [[1, "group"], [3, "group"]]);
+
+  const c2 = "Fact more.\n";
+  const r2 = body(c2, { inserts: [{ ids: [1, 3], group: "[cite: 1, 3]", afterIndex: 0, docLine: 1, docStart: 5, docToken: "[cite: 1, 3]" }] }, { nrefs: 3, docText: "Fact [cite: 1, 3] more.\n" });
+  assert.equal(r2.ok, true);
+  assert.equal(r2.marked, `Fact${T(1)}${T(3)} more.\n`);
+  assert.equal(undoPair(r2.marked), c2);
+  assert.equal(finalizePair(r2.marked), "Fact[^1][^3] more.\n");
+
+  // a group-form insert (with stemLen) lands after the stem, before the absorbed punctuation
+  const c3 = "Claim.\n";
+  const r3 = body(c3, { inserts: [{ ids: [1, 2], group: "[cite: 1, 2]", afterIndex: 0, stemLen: 5, docLine: 1, docStart: 6, docToken: "[cite: 1, 2]" }] }, { nrefs: 2, docText: "Claim [cite: 1, 2].\n" });
+  assert.equal(r3.ok, true);
+  assert.equal(r3.marked, `Claim${T(1)}${T(2)}.\n`);
+});
+
+test("pair.insert.groups: an in-place group out of range is left untouched (no marker, no converted entry)", () => {
+  const contentT = "Fact [cite: 1, 99] more.\n";
+  const r = body(contentT, { groups: [{ ids: [1, 99], group: "[cite: 1, 99]", contentIndex: 1, docLine: 1, docStart: 5 }] }, { nrefs: 3 });
+  assert.equal(r.ok, true);
+  assert.equal(r.marked, contentT);
+  assert.deepEqual(r.converted, []);
+});
+
+test("pair.insert.prose-check: undoPair(marked) is the transformed content, markers and all (P3)", () => {
+  const contentT = "word stays. one [cite: 2, 3] and a cost.\n";
+  const r = body(contentT, {
+    sites: [
+      { n: "3", stemLen: 5, contentIndex: 1, docLine: 1, docStart: 5, docToken: "stays3." },
+      { n: "119", stemLen: 4, contentIndex: 6, docLine: 1, docStart: 35, docToken: "cost119." },
+    ],
+    groups: [{ ids: [2, 3], group: "[cite: 2, 3]", contentIndex: 3, docLine: 1, docStart: 16 }],
+    inserts: [{ ids: [1], group: "[cite: 1]", afterIndex: 5, docLine: 1, docStart: 33, docToken: "[cite: 1]" }],
+  }, { nrefs: 200 });
+  assert.equal(r.ok, true);
+  assert.equal(undoPair(r.marked), contentT);
+});
+
+test("pair.insert.out-of-range: a site past the reference count refuses, named, with the fix", () => {
+  const r = body("word cost.\n", { sites: [{ n: "120", stemLen: 4, contentIndex: 1, docLine: 2, docStart: 6, docToken: "cost120." }] }, { nrefs: 119, docText: "word cost120.\n" });
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "out-of-range");
+  for (const frag of ["120", "doc line 2", "119", "override", "source"]) assert.ok(r.message.includes(frag), r.message);
 });
 
 test("pair.tokenize.list: a lone * - + is a list token; a marker glued to text is not (amendment 15)", () => {

@@ -6,6 +6,7 @@ const PAIRS = [
   ["\uE002", "\uE003"], // glued footnote marker
   ["\uE004", "\uE005"], // converted [cite: ...] marker
   ["\uE006", "\uE007"], // protected span
+  ["\uE008", "\uE009"], // in-place [cite: …] marker (pair mode)
 ];
 
 /** `s.slice(from, to)`, widened so that no bracket pair is cut. */

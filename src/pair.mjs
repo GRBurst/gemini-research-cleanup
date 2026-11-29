@@ -1,4 +1,10 @@
 // Token streams and the alignment oracle for a content+doc pair. Pure.
+
+export const PAIR_OPEN = "\uE008"; // in-place [cite: …] marker: carries the original group text
+export const PAIR_CLOSE = "\uE009";
+// The PAIR pair (U+E008/U+E009) is distinct from cite.mjs's module-private P_OPEN/P_CLOSE (U+E006/U+E007):
+// never reuse their names or code points.
+export const PRIVATE_USE = /[\uE000-\uE009]/; // cleanPair and cleanDocument refuse inputs holding these
 //
 // The walk is over {ch, off} chars, not source chars: `\x` contributes x at x's own
 // source offset for ANY escaped char, including `\$` (text.mjs's ESCAPED set does not
@@ -356,3 +362,80 @@ export function align(doc, content) {
   }
   return { ok: true, sites, groups, inserts, formulas, artifacts };
 }
+
+// the offset after the first k chars of a token, from the walk's source offsets — never
+// `start + k` over the stripped text, which can land on a backslash (an escaped char)
+const insOff = (tok, k) => (k < tok.text.length ? tok.offs[k] : tok.end);
+
+/**
+ * Insert the pair's citation markers into the transformed content text (spec §Two exports).
+ * @param {string} contentT the non-citation transform of the content export (overrides applied)
+ * @param {object[]} contentTokens tokenize(contentT).tokens
+ * @param {object} al the ok result of align
+ * @param {{nrefs: number, docText: string}} ctx the reference count and the doc body (for the 25+5 context)
+ * @returns {{ok: true, marked: string, converted: {n: number, kind: "paired"|"group"|"cite-group",
+ *   line: number, token: string, context: string}[]} | {ok: false, code: "out-of-range", message: string}}
+ */
+export function buildPairBody(contentT, contentTokens, al, { nrefs, docText }) {
+  for (const s of al.sites) {
+    const num = Number(s.n);
+    if (num < 1 || num > nrefs) {
+      const stem = contentTokens[s.contentIndex].text.slice(0, s.stemLen);
+      return {
+        ok: false,
+        code: "out-of-range",
+        message: `out-of-range citation: doc line ${s.docLine} glues ${s.n} but the list has ${nrefs} references; fix: an override in the content text ({"${stem}": "${stem}[^${s.n}]"}) or in the source`,
+      };
+    }
+  }
+  const context = (docStart, token) =>
+    docText.slice(Math.max(0, docStart - 25), Math.min(docText.length, docStart + token.length + 5)).replace(/\s+/g, " ");
+  const events = [];
+  for (const s of al.sites) {
+    events.push({
+      off: insOff(contentTokens[s.contentIndex], s.stemLen),
+      out: `\uE002${s.n}\uE003`,
+      entries: [{ n: Number(s.n), kind: "paired", line: s.docLine, token: s.docToken, docStart: s.docStart }],
+    });
+  }
+  for (const g of al.groups) {
+    // the in-range guard (doc-only behaviour): an out-of-range group stays in the body untouched
+    if (!g.ids.every((id) => id >= 1 && id <= nrefs)) continue;
+    const tok = contentTokens[g.contentIndex];
+    events.push({
+      off: tok.start,
+      end: tok.end,
+      replace: true,
+      out: `${PAIR_OPEN}${g.group}${PAIR_CLOSE}`, // the whole token span, the group text carried
+      entries: g.ids.map((id) => ({ n: id, kind: "group", line: g.docLine, token: g.group, docStart: g.docStart })),
+    });
+  }
+  for (const ins of al.inserts) {
+    const tok = contentTokens[ins.afterIndex];
+    // a cite-form insert (no stemLen) lands at the token's end; a group-form insert (with stemLen)
+    // lands after the stem, before the absorbed punctuation
+    events.push({
+      off: insOff(tok, ins.stemLen ?? tok.text.length),
+      out: ins.ids.map((id) => `\uE004${id}\uE005`).join(""),
+      entries: ins.ids.map((id) => ({ n: id, kind: "cite-group", line: ins.docLine, token: ins.docToken, docStart: ins.docStart })),
+    });
+  }
+  // right-to-left by source offset; at one offset the walk order is left to right
+  let marked = contentT;
+  const ordered = events.map((e, seq) => ({ e, seq })).sort((x, y) => y.e.off - x.e.off || y.seq - x.seq);
+  for (const { e } of ordered) {
+    marked = e.replace ? marked.slice(0, e.off) + e.out + marked.slice(e.end) : marked.slice(0, e.off) + e.out + marked.slice(e.off);
+  }
+  const converted = [];
+  for (const e of events) for (const en of e.entries) converted.push({ ...en, context: context(en.docStart, en.token) });
+  return { ok: true, marked, converted };
+}
+
+/** Undo a pair's insertion exactly: the paired prose check compares against the transformed content. */
+export const undoPair = (s) =>
+  s.replace(/\uE002(\d+)\uE003/g, "").replace(/\uE004(\d+)\uE005/g, "").replace(/\uE008([^\uE009]*)\uE009/g, "$1");
+
+/** Markers to `[^n]`; an in-place group becomes its ids. */
+export const finalizePair = (s) =>
+  s.replace(/\uE002(\d+)\uE003|\uE004(\d+)\uE005/g, (_, g, t) => `[^${g ?? t}]`)
+    .replace(/\uE008(\[cite: [^\uE009]*)\uE009/g, (_, group) => group.match(/\d+/g).map((n) => `[^${n}]`).join(""));
