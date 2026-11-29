@@ -179,6 +179,38 @@ test("pair.align.matches: image to math and math to math advance; rule to rule; 
   assert.deepEqual(c.sites.map((s) => [s.n, s.docLine, s.docStart]), [["2", 2, 6]]);
 });
 
+test("pair.align.groups: a [cite: a, b] the content holds is converted in place", () => {
+  const a = alignT("Fact [cite: 1, 3] more.\n", "Fact [cite: 1, 3] more.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.groups, [{ ids: [1, 3], group: "[cite: 1, 3]", contentIndex: 1, docLine: 1, docStart: 5 }]);
+  assert.deepEqual(a.inserts, []);
+});
+
+test("pair.align.groups: a group the content lacks is inserted after the preceding token", () => {
+  const a = alignT("Fact [cite: 1, 3] more.\n", "Fact more.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.groups, []);
+  assert.deepEqual(a.inserts.map((x) => [x.ids, x.afterIndex, x.stemLen, x.docToken]), [[[1, 3], 0, undefined, "[cite: 1, 3]"]]);
+});
+
+test("pair.align.groups: a group absorbing the content's trailing punctuation (compared against doc[i+2])", () => {
+  const a = alignT("Fact [cite: 1, 3].\n", "Fact.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.inserts.map((x) => [x.ids, x.afterIndex, x.stemLen]), [[[1, 3], 0, 4]]);
+});
+
+test("pair.align.groups: a group at the end of the doc body inserts after the last content token", () => {
+  const a = alignT("Fact [cite: 1, 3]\n", "Fact\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.inserts.map((x) => [x.ids, x.afterIndex]), [[[1, 3], 0]]);
+});
+
+test("pair.align.groups: align records the group regardless of the reference count (the in-range guard is the caller's)", () => {
+  const a = alignT("Fact [cite: 1, 999] more.\n", "Fact [cite: 1, 999] more.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.groups.map((g) => g.ids), [[1, 999]]);
+});
+
 test("pair.tokenize.list: a lone * - + is a list token; a marker glued to text is not (amendment 15)", () => {
   const src = "* item one\n- item two\n+ item three\n| - | - |\n**bold**12 and *a b* end.\n";
   const t = tokenize(src);

@@ -233,8 +233,28 @@ export function align(doc, content) {
   while (i < doc.length || j < content.length) {
     if (i >= doc.length) return refuse("extra content token", doc.length, j);
     const D = doc[i];
+    // a group at the end of the doc body: the preceding content token is the last one
+    if (D.type === "cite" && j >= content.length) {
+      if (j === 0) return refuse("a cite group with no preceding token", i, 0);
+      inserts.push({ ids: D.ids, group: D.text, afterIndex: j - 1, docLine: D.line, docStart: D.start, docToken: D.text });
+      i++;
+      continue;
+    }
     if (j >= content.length) return refuse("extra doc token", i, content.length);
     const C = content[j];
+    if (D.type === "cite") {
+      // the content holds the same literal group: the tokens match and the group converts in place (spec §Two exports)
+      if (C.type === "cite" && D.text === C.text) {
+        groups.push({ ids: D.ids, group: C.text, contentIndex: j, docLine: D.line, docStart: D.start });
+        i++;
+        j++;
+        continue;
+      }
+      if (j === 0) return refuse("a cite group with no preceding token", i, 0);
+      inserts.push({ ids: D.ids, group: D.text, afterIndex: j - 1, docLine: D.line, docStart: D.start, docToken: D.text });
+      i++;
+      continue;
+    }
     if (D.type === "image" && C.type === "math" || D.type === "math" && C.type === "math") {
       // (image, math) records the formula; (math, math) matches without text equality ("both are math spans")
       if (D.type === "image") formulas.push({ n: D.n, docLine: D.line });
@@ -284,7 +304,27 @@ export function align(doc, content) {
         continue;
       }
       if (splitLong(D.text, C.text)) return refuse("trailing run of 5+ digits", i, j);
-      // the span is tried only after the single-token forms (site, long)
+      // a group after the run: C starts with D; the absorbed punctuation is compared against doc[i+2]
+      if (i + 1 < doc.length && doc[i + 1].type === "cite" && C.text.startsWith(D.text)) {
+        const P = C.text.slice(D.text.length);
+        if (!/\d/.test(P)) {
+          const g = doc[i + 1];
+          const entry = { ids: g.ids, group: g.text, docLine: g.line, docStart: g.start, docToken: g.text };
+          if (P === "") {
+            inserts.push({ ...entry, afterIndex: j });
+            i += 2;
+            j += 1;
+            continue;
+          }
+          if (i + 2 < doc.length && doc[i + 2].text === P) {
+            inserts.push({ ...entry, afterIndex: j, stemLen: D.text.length });
+            i += 3;
+            j += 1;
+            continue;
+          }
+        }
+      }
+      // the span is tried only after the single-token forms (site, long, group)
       const sp = trySpan(D.text, content, j);
       if (sp) {
         artifacts.push({ kind: "span", line: D.line, text: D.text });
@@ -311,7 +351,7 @@ export function align(doc, content) {
       }
       return refuse("different token", i, j);
     }
-    // everything else, incl. a cite token on either side until the cite rules land (T3)
+    // anything else (run↔math, image↔run, run↔cite on the content side, list↔run, …)
     return refuse("different token", i, j);
   }
   return { ok: true, sites, groups, inserts, formulas, artifacts };
