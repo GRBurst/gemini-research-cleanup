@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tokenize, align, buildPairBody, undoPair, finalizePair, PAIR_OPEN, PAIR_CLOSE } from "../src/pair.mjs";
+import { cleanPair, cleanDocument } from "../src/clean.mjs";
+import { rawPair, scratch, write, read, join } from "./fixtures.mjs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
 
@@ -411,4 +413,137 @@ test("pair.tokenize.list: a lone * - + is a list token; a marker glued to text i
   assert.equal(b.start, src.indexOf("b*"));
   assert.equal(b.end, src.indexOf("b*") + 2);
   for (const tok of t.tokens) assert.equal(tok.offs.length, tok.text.length);
+});
+
+// ── cleanPair: the paired pipeline (T6) ──────────────────────────────────────────────
+// The canonical synthetic pair (plan two-exports): content C, doc D, three references, two
+// formula images with data-URI defs. The doc side carries the two docx artifact shapes (the
+// merged `a(bcdef)g2.` token and the `*` list markers) and the glued citations `one2`, `stays3.`.
+
+const C = [
+  "# Title", "",
+  "The surcharge is $8.00 and the rate is $x = y$ while the cap is $0.05.", "",
+  "| a | b |",
+  "| - | - |",
+  "| one | two |", "",
+  "See `a b` for the rest.", "",
+  "a `(bc def)` g.", "",
+  "- first item", "- second item", "",
+  "$$", "E = m c^2", "$$", "",
+  "A trailing note stays.",
+].join("\n");
+
+const D = [
+  "# **Title**", "",
+  "The surcharge is \\$8\\.00 and the rate is ![][image1] while the cap is \\$0.05.", "",
+  "| a | b |",
+  "| - | - |",
+  "| one2 | two |", "",
+  "See a b for the rest.", "",
+  "a(bcdef)g2.", "",
+  "* first item", "* second item", "",
+  "![][image2]", "",
+  "A trailing note stays3.",
+].join("\n");
+
+const PAIR = rawPair({ content: C, doc: D, refs: ["Alpha", "Beta", "Gamma"], images: 2 });
+
+const EXPECTED = [
+  "# Title", "",
+  "The surcharge is \\$8.00 and the rate is $x = y$ while the cap is \\$0.05.", "",
+  "| a | b |",
+  "| - | - |",
+  "| one[^2] | two |", "",
+  "See `a b` for the rest.", "",
+  "a `(bc def)` g[^2].", "",
+  "- first item", "- second item", "",
+  "$$", "E = m c^2", "$$", "",
+  "A trailing note stays[^3].", "",
+  "## Works cited", "",
+  "[^1]: Alpha, <https://e1.invalid/p>",
+  "[^2]: Beta, <https://e2.invalid/p>",
+  "[^3]: Gamma, <https://e3.invalid/p>",
+].join("\n") + "\n";
+
+test("pair.clean.happy: the canonical pair cleans to the pinned output with the paired report", () => {
+  const r = cleanPair(PAIR.doc, PAIR.content);
+  assert.ok(r.ok, r.message);
+  assert.equal(r.output, EXPECTED);
+  assert.equal(r.report.noRefs, false);
+  assert.equal(r.report.references, 3);
+  assert.deepEqual(r.report.cited, [2, 3]);
+  assert.deepEqual(r.report.uncited, [1]);
+  assert.deepEqual(r.report.dangling, []);
+  assert.deepEqual(r.report.cite, { requested: "paired", used: "paired" });
+  assert.deepEqual(r.report.converted.map((c) => [c.n, c.kind, c.line, c.token]), [
+    [2, "paired", 7, "one2"],
+    [2, "paired", 11, "a(bcdef)g2."],
+    [3, "paired", 18, "stays3."],
+  ]);
+  for (const c of r.report.converted) assert.ok(c.context.length > 0, JSON.stringify(c));
+  assert.deepEqual(r.report.artifacts, [
+    { kind: "span", line: 11, text: "a(bcdef)g2." },
+    { kind: "list-marker", line: 13, text: "*" },
+    { kind: "list-marker", line: 14, text: "*" },
+  ]);
+  assert.deepEqual(r.report.glued, []);
+  assert.deepEqual(r.report.lint, []);
+  assert.deepEqual(r.report.prose, { ok: true });
+});
+
+test("pair.clean.no-mathjson: the data-URI defs are stripped and validated, never decoded; no sidecars are read", () => {
+  const d = scratch();
+  const cPath = write(d, "C.md", PAIR.content);
+  const dPath = write(d, "D.md", PAIR.doc);
+  const r = cleanPair(read(dPath), read(cPath)); // imported directly: nothing in the scratch dir is read
+  assert.ok(r.ok, r.message);
+  assert.equal(r.output, EXPECTED);
+  assert.ok(PAIR.doc.includes("data:image/png;base64,"));
+  assert.equal(r.report.references, 3);
+});
+
+test("pair.clean.happy-group: a [cite: a, b] the content lacks becomes [^a][^b] after the stem", () => {
+  const p = rawPair({ content: "# T\n\nClaim.\n", doc: "# **T**\n\nClaim [cite: 1, 2].\n", refs: ["Alpha", "Beta"] });
+  const r = cleanPair(p.doc, p.content);
+  assert.ok(r.ok, r.message);
+  assert.equal(
+    r.output,
+    "# T\n\nClaim[^1][^2].\n\n## Works cited\n\n[^1]: Alpha, <https://e1.invalid/p>\n[^2]: Beta, <https://e2.invalid/p>\n",
+  );
+  assert.deepEqual(r.report.converted.map((c) => [c.n, c.kind]), [
+    [1, "cite-group"],
+    [2, "cite-group"],
+  ]);
+});
+
+test("pair.clean.formula-site: a digit run glued to a formula image cites after the math span (amendment 16)", () => {
+  const refs = Array.from({ length: 28 }, (_, i) => `Ref ${i + 1}`);
+  const p = rawPair({ content: "the rate $x = y$ is set.\n", doc: "the rate ![][image1]28 is set.\n", refs, images: 1 });
+  const r = cleanPair(p.doc, p.content);
+  assert.ok(r.ok, r.message);
+  assert.ok(r.output.includes("the rate $x = y$[^28] is set."), r.output);
+  assert.equal(r.report.references, 28);
+  assert.deepEqual(r.report.cited, [28]);
+});
+
+test("pair.clean.private-use: a pair input holding U+E009 refuses (the PAIR markers are the tool's)", () => {
+  const p = rawPair({ content: "# T\n\nText\uE009 here.\n", doc: "# **T**\n\nText here.\n" });
+  const r = cleanPair(p.doc, p.content);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "private-use");
+});
+
+test("pair.clean.private-use: a doc-only input holding U+E008 refuses too (the range now covers the PAIR markers)", () => {
+  const r = cleanDocument("# **T**\n\nText\uE008 here\n");
+  assert.equal(r.ok, false);
+  assert.equal(r.code, "private-use");
+});
+
+test("pair.insert.tie-break: a site at a token end and an insert after that same token keep the walk order", () => {
+  const al = alignT("Fact2 [cite: 3] more.\n", "Fact more.\n");
+  assert.equal(al.ok, true, JSON.stringify(al));
+  const r = buildPairBody("Fact more.\n", tokenize("Fact more.\n").tokens, al, { nrefs: 3, docText: "Fact2 [cite: 3] more.\n" });
+  assert.equal(r.ok, true);
+  assert.equal(r.marked, `Fact${G(2)}${T(3)} more.\n`);
+  assert.equal(undoPair(r.marked), "Fact more.\n");
 });

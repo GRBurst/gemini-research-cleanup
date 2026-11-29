@@ -32,6 +32,15 @@ export function rawDoc(body, { refs = ["Alpha"], defs = [], eol = "\n" } = {}) {
   return eol === "\n" ? text : text.replace(/\n/g, eol);
 }
 
+/** A content export: the body as-is (LaTeX, code, tables, notes; no citations, no works cited). */
+export const rawContent = (body) => `${body.replace(/\n+$/, "")}\n`;
+
+/** A matching pair: `content` and `doc` are the two exports of one report; the doc side gets the
+ *  bold-heading/works-cited/data-URI shell of `rawDoc`. */
+export function rawPair({ content, doc, refs = ["Alpha"], images = 0 }) {
+  return { content: rawContent(content), doc: rawDoc(doc, { refs, defs: imageDefs(images) }) };
+}
+
 /** The cleaned form of a reference list made by `rawDoc` with plain titles. */
 export function cleanRefs(titles) {
   return `## Works cited\n\n${titles.map((t, i) => `[^${i + 1}]: ${t}, <https://e${i + 1}.invalid/p>`).join("\n")}\n`;
