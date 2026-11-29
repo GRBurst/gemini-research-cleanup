@@ -211,6 +211,77 @@ test("pair.align.groups: align records the group regardless of the reference cou
   assert.deepEqual(a.groups.map((g) => g.ids), [[1, 999]]);
 });
 
+test("pair.align.refusals: a different token refuses at the first difference, named in both streams", () => {
+  const a = alignT("alpha beta\n", "beta gamma\n");
+  assert.equal(a.ok, false);
+  assert.equal(a.code, "alignment");
+  assert.equal(a.reason, "different token");
+  assert.equal(a.docIndex, 0); // the first difference, not the last
+  assert.equal(a.contentIndex, 0);
+  assert.equal(a.docLine, 1);
+  assert.equal(a.contentLine, 1);
+});
+
+test("pair.align.refusals: a trailing run of 5+ digits refuses, named", () => {
+  const a = alignT("word56789.\n", "word.\n");
+  assert.equal(a.ok, false);
+  assert.equal(a.code, "alignment");
+  assert.equal(a.reason, "trailing run of 5+ digits");
+  assert.equal(a.docIndex, 0);
+  assert.equal(a.contentIndex, 0);
+});
+
+test("pair.align.refusals: an extra doc or content token (a section present in one export only)", () => {
+  const a = alignT("a\nnote\n", "a\n");
+  assert.equal(a.ok, false);
+  assert.equal(a.reason, "extra doc token");
+  assert.equal(a.docIndex, 1);
+  const b = alignT("a\n", "a\nnote\n");
+  assert.equal(b.ok, false);
+  assert.equal(b.reason, "extra content token");
+  assert.equal(b.contentIndex, 1);
+});
+
+test("pair.align.refusals: type mismatches refuse (run vs math, image vs run, run vs a content cite, list vs run)", () => {
+  assert.equal(alignT("x $y$ z\n", "x w z\n").reason, "different token");
+  assert.equal(alignT("![][image1] x\n", "x x\n").reason, "different token");
+  assert.equal(alignT("x y\n", "x [cite: 1]\n").reason, "different token");
+  assert.equal(alignT("*\n", "first\n").reason, "different token");
+});
+
+test("pair.align.refusals: a doc cite group with no preceding token", () => {
+  const a = alignT("[cite: 1] x\n", "x\n");
+  assert.equal(a.ok, false);
+  assert.equal(a.reason, "a cite group with no preceding token");
+  assert.equal(a.docIndex, 0);
+});
+
+test("pair.align.refusals: the no-digit guard on the content (Qwen3 vs Qwen is a site only when the content is Qwen)", () => {
+  assert.equal(alignT("v1x2\n", "v1x\n").reason, "different token");
+  const a = alignT("Qwen3\n", "Qwen\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.sites.map((s) => s.n), ["3"]);
+});
+
+test("pair.align.refusals: the artifact shapes match (span with and without the site, list marker)", () => {
+  const a = alignT("a(bcdef)g2.\n", "a (bc def) g.\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.artifacts, [{ kind: "span", line: 1, text: "a(bcdef)g2." }]);
+  assert.deepEqual(a.sites.map((s) => [s.n, s.stemLen]), [["2", 1]]);
+  const b = alignT("a(bcdef)g.\n", "a (bc def) g.\n");
+  assert.equal(b.ok, true);
+  assert.deepEqual(b.sites, []);
+  const c = alignT("* item\n", "- item\n");
+  assert.equal(c.ok, true);
+  assert.deepEqual(c.artifacts, [{ kind: "list-marker", line: 1, text: "*" }]);
+});
+
+test("pair.align.refusals: what still refuses after amendment 15", () => {
+  assert.equal(alignT("a(bcdef)h.\n", "a (bc def) g.\n").reason, "different token"); // no concatenation equals the doc token
+  assert.equal(alignT("*\n", "first\n").reason, "different token"); // a lone marker against a non-list token
+  assert.equal(alignT("cost.\n", "cost[^9].\n").reason, "different token"); // a content [^n] the doc does not glue
+});
+
 test("pair.tokenize.list: a lone * - + is a list token; a marker glued to text is not (amendment 15)", () => {
   const src = "* item one\n- item two\n+ item three\n| - | - |\n**bold**12 and *a b* end.\n";
   const t = tokenize(src);
