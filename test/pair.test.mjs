@@ -84,6 +84,16 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.tokenize.math: a $ before ( opens math when the span closes ($(t_k + 0.5, t_k + 5.0]$, amendment 28)", () => {
+  const t = tokenize("into the window $(t_k + 0.5, t_k + 5.0]$ now");
+  assert.deepEqual(seq(t), ["run:into", "run:the", "run:window", "math:$(t_k + 0.5, t_k + 5.0]$", "run:now"]);
+});
+
+test("pair.tokenize.math: a $ before ( without a close is a run (amendment 28)", () => {
+  const t = tokenize("at $(4.5 min) here");
+  assert.deepEqual(seq(t), ["run:at", "run:$(4.5", "run:min)", "run:here"]);
+});
+
 test("pair.align.matches: a citation glued to a formula with a punctuation suffix (amendment 27)", () => {
   const a = alignT("a (![][image1]1) b", "a ($x$) b");
   assert.ok(a.ok, a.reason);

@@ -105,7 +105,7 @@ export function tokenize(text) {
     // next $$ (display); the span may hold lines (display) and keeps its inner whitespace: one token
     if (ch === "$" && !esc) {
       const next = k + 1 < clen ? chars[k + 1].ch : "";
-      if (next === "$" || next === "{" || isLetter(next) || isDigit(next)) {
+      if (next === "$" || next === "{" || next === "(" || isLetter(next) || isDigit(next)) {
         const display = next === "$";
         let close = -1;
         for (let m = display ? k + 2 : k + 1; m < (display ? clen - 1 : clen); m++) {
@@ -150,7 +150,7 @@ export function tokenize(text) {
           found = true;
         } else if (cp.ch === "$" && !cp.esc) {
           const nx = p + 1 < clen ? chars[p + 1].ch : "";
-          if (nx === "$" || nx === "{" || isLetter(nx) || isDigit(nx)) {
+          if (nx === "$" || nx === "{" || nx === "(" || isLetter(nx) || isDigit(nx)) {
             const disp = nx === "$";
             for (let m = disp ? p + 2 : p + 1; m < (disp ? clen - 1 : clen); m++) {
               if (chars[m].ch !== "$") continue;
