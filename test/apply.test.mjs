@@ -173,6 +173,121 @@ test("cli.apply.cite-options: --cite-style, --keep and gdr-clean.json next to th
   assert.ok(bad.stderr.includes("--cite-style"), bad.stderr);
 });
 
+// The global configuration (spec §Configuration, amendment 37). Each cli.config.* case sets and
+// restores process.env.XDG_CONFIG_HOME around the run (the child inherits it); no env leakage.
+function withXdg(dir, fn) {
+  const prev = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = dir;
+  try {
+    return fn();
+  } finally {
+    if (prev === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = prev;
+  }
+}
+
+const globalKeep = (dir, tokens) => write(dir, "gdr-clean/gdr-clean.json", JSON.stringify({ keep: tokens }));
+
+test("cli.config.global-keep: the global config's keep list is honoured", () => {
+  const d = scratch();
+  const xdg = scratch();
+  globalKeep(xdg, ["Foo2"]);
+  const f = write(d, "r.md", rawDoc("Foo2 and Zorbo3.\n", { refs: ["A", "B", "C"] }));
+  const out = join(d, "o.md");
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", out]));
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(read(out).startsWith("Foo2 and Zorbo[^3]"), read(out));
+});
+
+test("cli.config.merge-order: keep extends global, then per-file, then the flag", () => {
+  const d = scratch();
+  const xdg = scratch();
+  globalKeep(xdg, ["Foo2"]);
+  write(d, "gdr-clean.json", JSON.stringify({ keep: ["Bar3"] }));
+  const f = write(d, "r.md", rawDoc("Foo2 and Bar3 and Baz4.\n", { refs: ["A", "B", "C", "D", "E"] }));
+  const out = join(d, "o.md");
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", out, "--keep", "Baz4"]));
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(read(out).startsWith("Foo2 and Bar3 and Baz4.\n"), read(out));
+});
+
+test("cli.config.cite-style-precedence: flag, then per-file, then global, then auto", () => {
+  const d = scratch();
+  const xdg = scratch();
+  write(xdg, "gdr-clean/gdr-clean.json", JSON.stringify({ citeStyle: "word" }));
+  const f = write(d, "r.md", rawDoc(BODY, { refs: ["A", "B", "C"] }));
+  const out = join(d, "o.md");
+  const a = withXdg(xdg, () => runCli(["apply", f, "-o", out]));
+  assert.equal(a.status, 0, a.stderr);
+  assert.ok(a.stdout.includes("(requested word)"), a.stdout);
+  write(d, "gdr-clean.json", JSON.stringify({ citeStyle: "tag" }));
+  const b = withXdg(xdg, () => runCli(["apply", f, "-o", out]));
+  assert.equal(b.status, 0, b.stderr);
+  assert.ok(b.stdout.includes("(requested tag)"), b.stdout);
+  const c = withXdg(xdg, () => runCli(["apply", f, "-o", out, "--cite-style", "auto"]));
+  assert.equal(c.status, 0, c.stderr);
+  assert.ok(c.stdout.includes("(requested auto)"), c.stdout);
+});
+
+test("cli.config.missing-is-default: a missing global file is the default, not an error", () => {
+  const d = scratch();
+  const xdg = scratch();
+  const f = write(d, "r.md", rawDoc(BODY, { refs: ["A", "B", "C"] }));
+  const out = join(d, "o.md");
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", out]));
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes("(requested auto)"), r.stdout);
+});
+
+test("cli.config.global-invalid-json: invalid JSON in the global file is a usage error naming it", () => {
+  const d = scratch();
+  const xdg = scratch();
+  write(xdg, "gdr-clean/gdr-clean.json", "{oops");
+  const f = write(d, "r.md", rawDoc(BODY));
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", join(d, "o.md")]));
+  assert.equal(r.status, 2, r.stderr);
+  assert.ok(r.stderr.includes(join(xdg, "gdr-clean", "gdr-clean.json")), r.stderr);
+});
+
+test("cli.config.global-invalid-schema: a wrong schema is a usage error naming the file", () => {
+  const d = scratch();
+  const xdg = scratch();
+  const f = write(d, "r.md", rawDoc(BODY));
+  write(xdg, "gdr-clean/gdr-clean.json", JSON.stringify({ keep: "nope" }));
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", join(d, "o.md")]));
+  assert.equal(r.status, 2, r.stderr);
+  assert.ok(r.stderr.includes(join(xdg, "gdr-clean", "gdr-clean.json")), r.stderr);
+  write(xdg, "gdr-clean/gdr-clean.json", JSON.stringify({ citeStyle: "bold" }));
+  const s = withXdg(xdg, () => runCli(["apply", f, "-o", join(d, "o.md")]));
+  assert.equal(s.status, 2, s.stderr);
+  assert.ok(s.stderr.includes("citeStyle"), s.stderr);
+});
+
+test("cli.config.per-file-invalid: the same rule for the per-file file", () => {
+  const d = scratch();
+  const xdg = scratch();
+  const f = write(d, "r.md", rawDoc(BODY));
+  write(d, "gdr-clean.json", JSON.stringify({ keep: 3 }));
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", join(d, "o.md")]));
+  assert.equal(r.status, 2, r.stderr);
+  assert.ok(r.stderr.includes(join(d, "gdr-clean.json")), r.stderr);
+  write(d, "gdr-clean.json", JSON.stringify({ citeStyle: "bold" }));
+  const s = withXdg(xdg, () => runCli(["apply", f, "-o", join(d, "o.md")]));
+  assert.equal(s.status, 2, s.stderr);
+  assert.ok(s.stderr.includes("citeStyle"), s.stderr);
+});
+
+test("cli.config.home-fallback: an empty XDG_CONFIG_HOME reads ~/.config (the home directory of the run)", () => {
+  const d = scratch();
+  const home = scratch();
+  write(home, ".config/gdr-clean/gdr-clean.json", JSON.stringify({ keep: ["Foo2"] }));
+  const f = write(d, "r.md", rawDoc("Foo2 and Zorbo3.\n", { refs: ["A", "B", "C"] }));
+  const out = join(d, "o.md");
+  const r = runCli(["apply", f, "-o", out], { env: { XDG_CONFIG_HOME: "", HOME: home } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(read(out).startsWith("Foo2 and Zorbo"), read(out));
+});
+
 test("cli.apply.overrides: <stem>.overrides.json next to the input, or in --work-dir; stale ones refuse", () => {
   const d = scratch();
   const f = write(d, "My Report.md", rawDoc("Under Apache 2.014 terms.\n", { refs: Array.from({ length: 20 }, (_, i) => `R${i}`) }));

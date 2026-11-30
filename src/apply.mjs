@@ -7,24 +7,9 @@ import { cleanDocument, cleanPair } from "./clean.mjs";
 import { formatReport } from "./report.mjs";
 import { unifiedDiff } from "./diff.mjs";
 import { loadJson, sidecarPath, stemOf, workDirOf } from "./sidecars.mjs";
+import { CITE_STYLES, loadGlobalConfig, loadPerFileConfig } from "./config.mjs";
 
 const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs", "--text"];
-
-const CITE_STYLES = ["auto", "word", "tag"];
-
-/** `gdr-clean.json` next to the input: {"keep": ["Llama3"]}. */
-function loadConfig(dir) {
-  const path = join(dir, "gdr-clean.json");
-  if (!existsSync(path)) return { ok: true, keep: [] };
-  try {
-    const cfg = JSON.parse(readFileSync(path, "utf8"));
-    const keep = cfg.keep ?? [];
-    if (!Array.isArray(keep) || !keep.every((k) => typeof k === "string")) throw new Error('"keep" must be a list of strings');
-    return { ok: true, keep };
-  } catch (e) {
-    return { ok: false, message: `${path}: ${e.message}` };
-  }
-}
 
 /** Where the cleaned text goes; null when nowhere (--dry-run wins over every other choice). */
 function targetOf(opts, file, path, cwd) {
@@ -69,6 +54,8 @@ export async function apply(argv, io) {
   for (const f of files) {
     if (!existsSync(resolve(io.cwd, f))) return usage(io, `no such file: ${f}`);
   }
+  const global = loadGlobalConfig();
+  if (!global.ok) return usage(io, global.message);
   let status = 0;
   const reports = [];
   for (const f of files) {
@@ -112,7 +99,7 @@ export async function apply(argv, io) {
       }
       continue;
     }
-    const config = loadConfig(dirname(path));
+    const config = loadPerFileConfig(dirname(path));
     if (!config.ok) return usage(io, config.message);
     const stem = stemOf(f);
     const workDir = workDirOf(f, io.cwd, opts.workDir);
@@ -123,8 +110,8 @@ export async function apply(argv, io) {
     const raw = readFileSync(path, "utf8");
     const result = cleanDocument(raw, {
       noRefs: opts.noRefs,
-      citeStyle: opts.citeStyle,
-      keep: [...config.keep, ...(opts.keep ?? [])],
+      citeStyle: opts.citeStyle ?? config.citeStyle ?? global.citeStyle ?? "auto",
+      keep: [...global.keep, ...config.keep, ...(opts.keep ?? [])],
       overrides: overrides.value,
       math: math.value,
     });

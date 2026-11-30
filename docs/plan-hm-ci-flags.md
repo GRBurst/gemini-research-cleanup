@@ -162,10 +162,10 @@ planted red once and seen fail. Boxes are ticked when the red was actually obser
 
 | behaviour | violation planted | must FAIL as | box |
 | --- | --- | --- | --- |
-| global config loaded + validated (T1) | the global loader never reads/validates (returns the default) | `cli.config.global-invalid-json` exits 0 instead of 2; `cli.config.global-keep` converts the kept token | ☐ |
-| keep merge order (T1) | the global list is not merged at all (merge only per-file + flag) | `cli.config.global-keep` fails (the kept token is converted) | ☐ |
-| citeStyle precedence (T1) | global wins over per-file (swap the `??` chain) | `cli.config.cite-style-precedence` reports `requested word` where the per-file `tag` must stand | ☐ |
-| XDG empty → homedir fallback (T1) | an empty `XDG_CONFIG_HOME` treated as a directory | `cli.config.home-fallback` — the keep in the homedir config is ignored | ☐ |
+| global config loaded + validated (T1) | the global loader never reads/validates (returns the default) | `cli.config.global-invalid-json` exits 0 instead of 2; `cli.config.global-keep` converts the kept token | ☑ |
+| keep merge order (T1) | the global list is not merged at all (merge only per-file + flag) | `cli.config.global-keep` fails (the kept token is converted) | ☑ |
+| citeStyle precedence (T1) | global wins over per-file (swap the `??` chain) | `cli.config.cite-style-precedence` reports `requested word` where the per-file `tag` must stand | ☑ |
+| XDG empty → homedir fallback (T1) | an empty `XDG_CONFIG_HOME` treated as a directory | `cli.config.home-fallback` — the keep in the homedir config is ignored | ☑ |
 | default target (T2) | `targetOf`'s fallback returns the input path (in-place) | `cli.apply.default-target` — the input is overwritten / no `r.clean.md` | ☐ |
 | `.clean` insertion (T2) | append `.clean.md` instead of inserting before the last `.md` | `cli.apply.default-target-naming` — `notes.md.clean.md` instead of `notes.clean.md` | ☐ |
 | report names the targets (T2) | drop the `target` field from the report objects | `cli.apply.default-target` — no `target:` line in stdout | ☐ |
@@ -644,7 +644,7 @@ before the commit). Existing tests are preserved; the only pre-existing test tha
 flag" legal). Order: T1→T5. T4 is independent of T1–T3 in files (flake.nix, packages/, modules/),
 but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays last.
 
-### T1 — global configuration (status: todo)
+### T1 — global configuration (status: done)
 
 - **goal**: the global config at `$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/…` when
   unset/empty); same schema as the per-file config plus `citeStyle`; precedence flag > per-file >
