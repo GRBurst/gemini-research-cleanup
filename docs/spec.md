@@ -285,3 +285,7 @@ Found with the first content-plus-doc pair (2026-11-28):
 29. The doc wraps numbered lists in blockquotes (`> 1.`, `> 2.`) where the content uses plain numbering
     (`1.`, `2.`). A doc token that is a lone `>` (a blockquote marker) is reported as a `blockquote` artifact
     and skipped; a `>` on the content side with no doc counterpart still refuses. (2026-11-30)
+30. Extends 15: in a span, the glued citation run is found among all 1-4 digit runs of the doc token (the docx
+    may drop the code backticks that keep the run away from the punctuation), not only at the end. Exactly one
+    digit run may reproduce the content concatenation; if none or more than one does, the alignment refuses.
+    (2026-11-30)
