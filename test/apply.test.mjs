@@ -5,13 +5,48 @@ import { scratch, write, read, existsSync, join, rawDoc, refLine, cleanRefs } fr
 
 const BODY = "# Title\n\nA claim.\n";
 
-test("cli.apply.mode: apply without -o, --out-dir, --in-place or --dry-run is a usage error", () => {
+test("cli.apply.default-target: no output flag writes <name>.clean.md next to the input", () => {
   const d = scratch();
   const f = write(d, "r.md", rawDoc(BODY));
-  const r = runCli(["apply", f]);
-  assert.equal(r.status, 2);
-  for (const flag of ["-o", "--out-dir", "--in-place", "--dry-run"]) assert.ok(r.stderr.includes(flag), r.stderr);
-  assert.equal(read(f), rawDoc(BODY), "the input is untouched");
+  const rep = join(d, "rep.json");
+  const r = runCli(["apply", f, "--report", rep]);
+  assert.equal(r.status, 0, r.stderr);
+  const target = join(d, "r.clean.md");
+  assert.equal(read(target), `# Title\n\nA claim.\n\n${cleanRefs(["Alpha"])}`);
+  assert.equal(read(f), rawDoc(BODY), "the input is never overwritten");
+  assert.ok(r.stdout.includes(`  target: ${target}`), r.stdout);
+  const reports = JSON.parse(read(rep));
+  assert.equal(reports[0].target, target);
+  // P6: a second flagless run rewrites the same target byte-identically
+  const once = read(target);
+  const r2 = runCli(["apply", f]);
+  assert.equal(r2.status, 0, r2.stderr);
+  assert.ok(r2.stdout.includes(`  target: ${target}`), r2.stdout);
+  assert.equal(read(target), once, "the target is rewritten byte-identically");
+  assert.equal(read(f), rawDoc(BODY));
+});
+
+test("cli.apply.default-target-naming: .clean is inserted before the LAST .md", () => {
+  const d = scratch();
+  const a = write(d, "notes.md", rawDoc(BODY));
+  const b = write(d, "My Report.docx.md", rawDoc(BODY));
+  const r = runCli(["apply", a, b]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(d, "notes.clean.md")), "notes.md -> notes.clean.md");
+  assert.ok(existsSync(join(d, "My Report.docx.clean.md")), "My Report.docx.md -> My Report.docx.clean.md");
+  assert.equal(existsSync(join(d, "notes.md.clean.md")), false, "not an append");
+  assert.ok(existsSync(a) && existsSync(b), "the inputs are still there");
+});
+
+test("cli.apply.default-target-multiple: two inputs, no flags, two targets, both inputs untouched", () => {
+  const d = scratch();
+  const a = write(d, "a.md", rawDoc(BODY));
+  const b = write(d, "b.md", rawDoc(BODY));
+  const r = runCli(["apply", a, b]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(existsSync(join(d, "a.clean.md")) && existsSync(join(d, "b.clean.md")));
+  assert.equal(read(a), rawDoc(BODY));
+  assert.equal(read(b), rawDoc(BODY));
 });
 
 test("cli.apply.out: -o writes the cleaned file and leaves the input alone", () => {

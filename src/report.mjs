@@ -36,5 +36,6 @@ export function formatReport(file, r) {
   if (r.artifacts && r.artifacts.length) {
     lines.push(`  artifacts: ${r.artifacts.map((a) => `${a.kind} @ doc line ${a.line}: ${JSON.stringify(a.text)}`).join(", ")}`);
   }
+  if (r.target) lines.push(`  target: ${r.target}`);
   return `${lines.join("\n")}\n`;
 }

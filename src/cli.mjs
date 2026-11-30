@@ -12,8 +12,9 @@ commands:
 
 options:
   extract: --work-dir <dir>   put <stem>.math.json and <stem>.images/ there (default: next to the file)
-  apply:   -o <file> | --out-dir <dir> | --in-place | --dry-run   where the result goes (one of them; --dry-run writes
-                              nothing and prints a diff)
+  apply:   -o <file> | --out-dir <dir> | --in-place | --dry-run   where the result goes (at most one;
+                              --dry-run writes nothing and prints a diff). Without one of them, each
+                              input is written next to itself as <name>.clean.md
            --work-dir <dir>   where <stem>.math.json and <stem>.overrides.json are
            --report <file>    write the report as JSON
            --cite-style auto|word|tag   how citations are recognised (default auto)

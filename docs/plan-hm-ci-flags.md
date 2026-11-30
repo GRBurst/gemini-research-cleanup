@@ -151,9 +151,10 @@ assertions; the `format` check (Alejandra) checks the new `.nix` files.
   injects its own defaults into every config, so the assertions test the ABSENCE of gdr-clean's
   contribution, never empty lists — review B2). (T4 `hm` check — the expected text is derived from
   the same attrset via `toJSON`, not a pasted literal.)
-- **P6 (idempotence of the default target)**: a second flagless `apply` on the same input reports
-  `already clean` and rewrites the same target byte-identically. (T2 `cli.apply.default-target`
-  second-run assertion.)
+- **P6 (idempotence of the default target)**: a second flagless `apply` on the same input rewrites the same
+  target byte-identically. (A raw input is never `already clean` — that detection runs on the input, which the
+  default target never overwrites; `already clean` is pinned by the in-place idempotence test.) (T2
+  `cli.apply.default-target` second-run assertion.)
 
 ## Planted violations
 
@@ -166,9 +167,9 @@ planted red once and seen fail. Boxes are ticked when the red was actually obser
 | keep merge order (T1) | the global list is not merged at all (merge only per-file + flag) | `cli.config.global-keep` fails (the kept token is converted) | ☑ |
 | citeStyle precedence (T1) | global wins over per-file (swap the `??` chain) | `cli.config.cite-style-precedence` reports `requested word` where the per-file `tag` must stand | ☑ |
 | XDG empty → homedir fallback (T1) | an empty `XDG_CONFIG_HOME` treated as a directory | `cli.config.home-fallback` — the keep in the homedir config is ignored | ☑ |
-| default target (T2) | `targetOf`'s fallback returns the input path (in-place) | `cli.apply.default-target` — the input is overwritten / no `r.clean.md` | ☐ |
-| `.clean` insertion (T2) | append `.clean.md` instead of inserting before the last `.md` | `cli.apply.default-target-naming` — `notes.md.clean.md` instead of `notes.clean.md` | ☐ |
-| report names the targets (T2) | drop the `target` field from the report objects | `cli.apply.default-target` — no `target:` line in stdout | ☐ |
+| default target (T2) | `targetOf`'s fallback returns the input path (in-place) | `cli.apply.default-target` — the input is overwritten / no `r.clean.md` | ☑ |
+| `.clean` insertion (T2) | append `.clean.md` instead of inserting before the last `.md` | `cli.apply.default-target-naming` — `notes.md.clean.md` instead of `notes.clean.md` | ☑ |
+| report names the targets (T2) | drop the `target` field from the report objects | `cli.apply.default-target` — no `target:` line in stdout | ☑ |
 | symmetric search (T3) | drop the `else if (base.endsWith(".md"))` branch (one-directional only) | `cli.pair.auto-content-side` — exit 1, the doc-only refusal naming `--no-refs` | ☐ |
 | regular-file guard (T3) | drop the `.isFile()` check (use `existsSync`) | `cli.pair.auto-dir-not-file` — `readFileSync` on a directory throws (EISDIR, non-zero exit) | ☐ |
 | `--text` wins over the complement (T3) | run the complement search even when `opts.text` is set | `cli.pair.auto-text-wins` — the report names the neighbor instead of `S.md` | ☐ |
@@ -688,7 +689,7 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `hm-ci-flags: global configuration at $XDG_CONFIG_HOME/gdr-clean/gdr-clean.json (amendment 37)`
 
-### T2 — default output target `<name>.clean.md` (status: todo)
+### T2 — default output target `<name>.clean.md` (status: done)
 
 - **goal**: no output flag and no `--dry-run` → each input written next to itself as
   `<name>.clean.md` (`.clean` before the last `.md`); the report names the targets; the input is
@@ -702,8 +703,7 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
   - `cli.apply.default-target`: `runCli(["apply", f])` with `f = <d>/r.md` → exit 0;
     `read(<d>/r.clean.md)` = the cleaned text; `read(f)` byte-identical (the input is never
     overwritten); stdout contains `  target: <d>/r.clean.md`; `--report` JSON holds the same
-    `target`; a SECOND flagless run says `already clean` and rewrites the target byte-identically
-    (P6).
+    `target`; a SECOND flagless run rewrites the target byte-identically (P6).
   - `cli.apply.default-target-naming`: inputs `notes.md` and `My Report.docx.md` → `notes.clean.md`
     and `My Report.docx.clean.md` (the insertion is before the LAST `.md`).
   - `cli.apply.default-target-multiple`: two inputs, no flags → two targets, both inputs

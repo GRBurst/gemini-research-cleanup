@@ -11,12 +11,21 @@ import { CITE_STYLES, loadGlobalConfig, loadPerFileConfig } from "./config.mjs";
 
 const ALLOWED = ["-o", "--out", "--out-dir", "--in-place", "--dry-run", "--work-dir", "--report", "--cite-style", "--keep", "--no-refs", "--text"];
 
+/** The default target (amendment 35): the file name with `.clean` inserted before the last `.md`. */
+function defaultTarget(path) {
+  const name = basename(path);
+  const i = name.lastIndexOf(".md");
+  const next = i === -1 ? `${name}.clean.md` : `${name.slice(0, i)}.clean${name.slice(i)}`;
+  return join(dirname(path), next);
+}
+
 /** Where the cleaned text goes; null when nowhere (--dry-run wins over every other choice). */
 function targetOf(opts, file, path, cwd) {
   if (opts.dryRun) return null;
   if (opts.out) return resolve(cwd, opts.out);
   if (opts.outDir) return join(resolve(cwd, opts.outDir), `${slugify(basename(file, extname(file)))}.md`);
-  return opts.inPlace ? path : null;
+  if (opts.inPlace) return path;
+  return defaultTarget(path);
 }
 
 const usage = (io, message) => {
@@ -40,9 +49,6 @@ export async function apply(argv, io) {
   }
   if (opts.text && opts.noRefs) {
     return usage(io, "--no-refs does not apply to a pair: the doc export's reference list is used");
-  }
-  if (!opts.out && !opts.outDir && !opts.inPlace && !opts.dryRun) {
-    return usage(io, "give one of -o <file>, --out-dir <dir>, --in-place or --dry-run (the input is never overwritten by default)");
   }
   if ([opts.out, opts.outDir, opts.inPlace].filter(Boolean).length > 1) {
     return usage(io, "only one of -o, --out-dir and --in-place");
@@ -85,14 +91,14 @@ export async function apply(argv, io) {
         status = 1;
         continue;
       }
-      io.stdout(formatReport(f, { paired: textGiven, ...result.report }));
-      reports.push({ file: f, paired: textGiven, ...result.report });
+      const target = targetOf(opts, f, path, io.cwd);
+      io.stdout(formatReport(f, { target, paired: textGiven, ...result.report }));
+      reports.push({ file: f, target, paired: textGiven, ...result.report });
       if (opts.dryRun) {
         // the output body derives from the content export: that is the diff that proves footnotes only
         const diff = unifiedDiff(normalizeEol(contentRaw), result.output);
         io.stdout(diff === "" ? "no changes\n" : `--- ${textGiven}\n+++ ${textGiven} (cleaned)\n${diff}`);
       }
-      const target = targetOf(opts, f, path, io.cwd);
       if (target) {
         mkdirSync(dirname(target), { recursive: true });
         writeFileSync(target, result.output);
@@ -121,18 +127,18 @@ export async function apply(argv, io) {
       status = 1;
       continue;
     }
+    const target = targetOf(opts, f, path, io.cwd);
     if (result.skipped) {
       io.stdout(`${f}: already clean\n`);
-      reports.push({ file: f, skipped: result.skipped });
+      reports.push({ file: f, target, skipped: result.skipped });
     } else {
-      io.stdout(formatReport(f, result.report));
-      reports.push({ file: f, ...result.report });
+      io.stdout(formatReport(f, { target, ...result.report }));
+      reports.push({ file: f, target, ...result.report });
       if (opts.dryRun) {
         const diff = unifiedDiff(normalizeEol(raw), result.output);
         io.stdout(diff === "" ? "no changes\n" : `--- ${f}\n+++ ${f} (cleaned)\n${diff}`);
       }
     }
-    const target = targetOf(opts, f, path, io.cwd);
     if (target) {
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, result.output);

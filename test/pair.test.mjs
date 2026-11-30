@@ -978,6 +978,21 @@ test("cli.pair.dry-run: a pair dry-run diffs the content export against the outp
   assert.ok(lines.includes("+## Works cited"), r.stdout);
 });
 
+test("cli.pair.default-target: a flagless apply of R.docx.md (R.md next to it) writes R.docx.clean.md", () => {
+  const d = scratch();
+  const c = write(d, "R.md", PAIR.content);
+  const p = write(d, "R.docx.md", PAIR.doc);
+  const beforeC = read(c);
+  const beforeP = read(p);
+  const r = runCli(["apply", p]);
+  assert.equal(r.status, 0, r.stderr);
+  const target = join(d, "R.docx.clean.md");
+  assert.equal(read(target), EXPECTED);
+  assert.ok(r.stdout.includes(`  target: ${target}`), r.stdout);
+  assert.equal(read(c), beforeC, "both inputs are byte-identical");
+  assert.equal(read(p), beforeP);
+});
+
 test("cli.pair.docx-alone: a lone X.docx.md without its neighbor runs doc-only, unchanged", () => {
   const d = scratch();
   const f = write(d, "L.docx.md", rawDoc("# **Title**\n\nA claim.\n"));
