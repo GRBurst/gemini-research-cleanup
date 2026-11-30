@@ -137,7 +137,7 @@ cleaned by hand ([`docs/replay.md`](docs/replay.md)).
 
 Gaps found by cleaning real exports afterwards, with candidate rules, are in [`docs/backlog.md`](docs/backlog.md).
 
-Tests come first, with synthetic fixtures only. The Nix checks (`unit`, `leak`, `leak-selftest`, `format`) are
+Tests come first, with synthetic fixtures only. The Nix checks (`unit`, `leak`, `leak-selftest`, `format`, `hm`) are
 described in [`AGENTS.md`](AGENTS.md). GitHub Actions runs the same checks as [`AGENTS.md`](AGENTS.md) — `unit`,
 `leak`, `leak-selftest`, `format`, `hm` — on every push and pull request, once the repository is public.
 

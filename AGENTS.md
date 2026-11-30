@@ -18,7 +18,7 @@ If a sandbox denies `~/.cache/nix`, point `XDG_CACHE_HOME` and `XDG_DATA_HOME` a
 running `nix`. The flake is read through git, so Nix sees only files in the index: `git add` a new file before
 building.
 
-Checks (`unit`, `leak`, `leak-selftest`, `format`), one capped `nix build` each; never `nix flake check` without a
+Checks (`unit`, `leak`, `leak-selftest`, `format`, `hm`), one capped `nix build` each; never `nix flake check` without a
 memory cap:
 
     F=git+file://$PWD o=(--option eval-cache false) cap=$((20 * 1024 * 1024))
