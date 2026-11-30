@@ -821,29 +821,19 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
 - **commit**: `hm-ci-flags: CI workflow (capped native check builds), README one-command form and Home Manager section, version 0.3.0`
   (the commit also flips T5 and the remaining statuses to `done` — the plan closes here.)
 
-## Open questions
+## Open questions (all resolved by the owner, 2026-11-30)
 
-1. **The home-manager eval-check idiom** — proposed:
+1. **The home-manager eval-check idiom** — RESOLVED: use the proposed
    `home-manager.lib.homeManagerConfiguration { inherit pkgs; modules = [ self.homeModules.default
-   (<mock lambda>); ]; }` with the assertions forced via the check derivation's `passthru` (it is
-   part of the derivation object, so evaluation of `checks.<sys>.hm` runs them). Alternative: the
-   older documented idiom `import home-manager { inherit lib; configuration = { imports = [ … ];
-   … }; }`. If the locked home-manager revision lacks `lib.homeManagerConfiguration`, fall back to
-   the import idiom in T4 GREEN (the RED sequence is unaffected). The mock's `stateVersion` is
-   pinned to `"24.11"` — arbitrary for a mock (the option has no default and must be set); change
-   it only if the owner's home-manager usage says otherwise.
-2. **Empty `XDG_CONFIG_HOME`** — the plan treats an empty string as unset (the XDG Base Directory
-   spec: default `~/.config`), and tests it (`config.path.empty`, `cli.config.home-fallback`). The
-   spec's letter says "unset"; the owner may veto the empty-string extension (then
-   `config.path.empty` flips to directory semantics and the fallback test drops).
-3. **Non-`.md` input names** — the default target appends `.clean.md` (decision; `apply` accepts
-   any name today). A usage error instead would be a behaviour change the spec does not ask for.
-4. **The swapped-role report header** — with `gdr-clean apply My Report.md` and `My Report.docx.md`
-   next to it, the terminal header reads `My Report.docx.md: paired with: My Report.md (content
-   export)` (the report's `file` is the doc export, per §Two exports) while the target is
-   `My Report.clean.md` (from the input as passed, per the owner's T2 decision). Confirm the owner
-   is happy with that reading; if the header should name the INPUT, T3's `docName` change is scoped
-   to the JSON `file` field only.
-5. **CI timeouts** — 900 s per check, mirroring AGENTS.md. The `hm` check's evaluation (home-manager
-   module import, four systems) is the slowest of the five on a fresh runner; if it times out in CI,
-   raise that one check's timeout (a one-line yml change, no design question).
+   (<mock lambda>); ]; }` with the assertions forced via the check derivation's `passthru`; if the
+   locked home-manager revision lacks `lib.homeManagerConfiguration`, fall back to the import idiom
+   in T4 GREEN (the RED sequence is unaffected). `stateVersion "24.11"` stands (the TDD RED/GREEN of
+   the `hm` check proves the idiom works).
+2. **Empty `XDG_CONFIG_HOME`** — RESOLVED: an empty string is treated as unset (the XDG Base
+   Directory spec: default `~/.config`); the `config.path.empty` and `cli.config.home-fallback`
+   tests stand.
+3. **Non-`.md` input names** — RESOLVED: the default target appends `.clean.md`; no usage error.
+4. **The swapped-role report header** — RESOLVED: the header names the doc neighbor (the report's
+   `file` is the doc export, per §Two exports) while the target derives from the input as passed.
+5. **CI timeouts** — RESOLVED: 900 s per check, mirroring AGENTS.md; if `hm` times out on a fresh
+   runner, raise that one check's timeout (a one-line yml change).
