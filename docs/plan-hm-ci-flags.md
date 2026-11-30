@@ -147,8 +147,10 @@ assertions; the `format` check (Alejandra) checks the new `.nix` files.
   (T1 `cli.config.global-invalid-json` on a paired invocation; T3 `cli.pair.auto-content-side` with a
   global config present.)
 - **P5 (module)**: enabled ⇒ `package ∈ home.packages` and `file.text = toJSON(settings)` iff
-  `settings ≠ {}`; disabled ⇒ `home.packages = []` and `home.file = {}`. (T4 `hm` check — the
-  expected text is derived from the same attrset via `toJSON`, not a pasted literal.)
+  `settings ≠ {}`; disabled ⇒ gdr-clean contributes no package and no config file (home-manager
+  injects its own defaults into every config, so the assertions test the ABSENCE of gdr-clean's
+  contribution, never empty lists — review B2). (T4 `hm` check — the expected text is derived from
+  the same attrset via `toJSON`, not a pasted literal.)
 - **P6 (idempotence of the default target)**: a second flagless `apply` on the same input reports
   `already clean` and rewrites the same target byte-identically. (T2 `cli.apply.default-target`
   second-run assertion.)
@@ -213,7 +215,7 @@ export const CITE_STYLES = ["auto", "word", "tag"];
  */
 export function globalConfigPath(env = process.env) {
   const xdg = env.XDG_CONFIG_HOME ?? "";
-  const base = xdg === "" ? join(homedir(), ".config") : xdg;
+  const base = xdg === "" ? join(env.HOME ?? homedir(), ".config") : xdg;
   return join(base, "gdr-clean", "gdr-clean.json");
 }
 
@@ -465,18 +467,23 @@ and inside the existing `checks = forAll (pkgs: let leak = …; in { … })`, ad
       disabled = hmEval { } false;
       empty = hmEval { } true;
       fileKey = ".config/gdr-clean/gdr-clean.json";
+      pkg = pkgs.callPackage ./packages/gdr-clean.nix { };
+      # Review B1: Nix never forces a derivation's passthru (a failing assertMsg in
+      # passthru still builds, exit 0 — verified), so the assertions are bound in the let
+      # and forced into the build string: evaluating the check runs them; the build
+      # itself is a touch.
+      # Review B2: home-manager injects its own defaults into every config (packages and
+      # files), so the negative assertions test the ABSENCE of gdr-clean's contribution.
+      assertions = [
+        (lib.assertMsg (builtins.elem pkg enabled.config.home.packages) "hm: enabled puts the package on home.packages")
+        (lib.assertMsg (enabled.config.home.file.${fileKey}.text == (builtins.toJSON { keep = [ "Llama3" ]; citeStyle = "word"; })) "hm: the settings are written to the global config as JSON")
+        (lib.assertMsg (!(builtins.elem pkg disabled.config.home.packages)) "hm: disabled installs nothing")
+        (lib.assertMsg (!(builtins.elem fileKey (builtins.attrNames disabled.config.home.file))) "hm: disabled writes no config file")
+        (lib.assertMsg (!(builtins.elem fileKey (builtins.attrNames empty.config.home.file))) "hm: empty settings write no config file")
+      ];
     in {
       ...
-      # eval-time assertions over the module (see hmEval); the build is a touch.
-      hm = pkgs.runCommand "hm" {
-        passthru.assertions = [
-          (lib.assertMsg (builtins.elem (pkgs.callPackage ./packages/gdr-clean.nix { }) enabled.config.home.packages) "hm: enabled puts the package on home.packages")
-          (lib.assertMsg (enabled.config.home.file.${fileKey}.text == (builtins.toJSON { keep = [ "Llama3" ]; citeStyle = "word"; })) "hm: the settings are written to the global config as JSON")
-          (lib.assertMsg (disabled.config.home.packages == [ ]) "hm: disabled installs nothing")
-          (lib.assertMsg (builtins.attrNames disabled.config.home.file == [ ]) "hm: disabled writes no config file")
-          (lib.assertMsg (builtins.attrNames empty.config.home.file == [ ]) "hm: empty settings write no config file")
-        ];
-      } "touch $out";
+      hm = pkgs.runCommand "hm" "${builtins.toJSON assertions}\ntouch $out";
     };
 ```
 
@@ -764,17 +771,23 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
   1. **refactor, evidence first**: record `nix build "$F#packages.x86_64-linux.default"
      --print-out-paths` (the capped form), then move the derivation to `packages/gdr-clean.nix`
      and switch the flake to `pkgs.callPackage ./packages/gdr-clean.nix { }`; `git add -A`;
-     rebuild → the SAME out-path (behaviour preserved). Add the `home-manager` input
-     (`url github:nix-community/home-manager`, `inputs.nixpkgs.follows = "nixpkgs"`) and
-     `homeModules.default`; `git add -A`; `nix flake update home-manager` (updates `flake.lock`).
+     rebuild → `diff -r` of the recorded and rebuilt `$out` trees is EMPTY (behaviour
+     equivalent; review B4: the out PATH changes anyway, because the flake reads through the
+     git index and the `git add` between record and rebuild moves the source store path). Add
+     the `home-manager` input (`url github:nix-community/home-manager`,
+     `inputs.nixpkgs.follows = "nixpkgs"`) and `homeModules.default`; `git add -A`;
+     `nix flake update home-manager` (updates `flake.lock`).
   2. **the check goes red**: add the `hm` check (full snippet) plus a STUB
      `modules/default.nix` containing `{ }`; `git add -A`;
-     `nix build --no-link -L "$F#checks.x86_64-linux.hm" "${o[@]}"` (capped) → **expected RED**:
-     evaluation fails with `hm: enabled puts the package on home.packages` (the stub installs
-     nothing). This is the planted violation seen red.
+     `nix build --no-link -L "$F#checks.x86_64-linux.hm" "${o[@]}"` (capped) → **expected RED**
+     (review N1: the stub has no option tree, so evaluation fails FIRST on the mock's option —
+     `The option `programs.gdr-clean.enable` does not exist` — and the assertion fires only once
+     the module defines the options, which is exactly the CLEAN sweep's planted violation below).
+     This is the planted violation seen red.
 - **GREEN**: write the real `modules/default.nix` per the snippet; rebuild the `hm` check →
-  green (all five `lib.assertMsg` hold at evaluation); rebuild `packages.x86_64-linux.default`
-  (still the same out-path as before the move).
+  green (all five `lib.assertMsg` hold at evaluation — they are forced through the build string,
+  review B1); rebuild `packages.x86_64-linux.default` (its `$out` tree still `diff -r`-equal to
+  the recorded one, review B4).
 - **CLEAN**: planted-violation sweep (remove the `home.packages` line → the enabled assertion
   fails; drop the `mkIf (cfg.settings != { })` gate → the empty-settings assertion fails); the
   new `.nix` files must satisfy Alejandra (if the `format` check complains, run the formatter per
