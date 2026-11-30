@@ -48,7 +48,9 @@ deterministic. A pair of content and doc export needs no eyes at all (Two export
 ### `gdr-clean apply <file.md>... (-o <out> | --out-dir <dir> | --in-place | --dry-run)`
 
 The output is not the input by default: `-o <out>` (one input), `--out-dir <dir>` (the files get their slug names),
-`--in-place` (opt-in); at most one of them. Without one of them and without `--dry-run`, `apply` is a usage error.
+`--in-place` (opt-in); at most one of them. Without one of them and without `--dry-run`, each input is written next to
+itself as `<name>.clean.md` — its file name with `.clean` inserted before the last `.md`
+(`My Report.docx.md` → `My Report.docx.clean.md`); the report names the targets.
 `--dry-run` writes nothing (whatever else is given) and prints a unified diff of the input against the cleaned text
 (line endings normalised, lines over 200 characters shortened: the data-URI lines of a raw export would drown it).
 `--work-dir <dir>` as above.
@@ -116,6 +118,17 @@ Digits glued to a word are sometimes part of the name: `Qwen3`, `GPT-5`, `R1`, `
 a refusal: the file is stale). Overrides may change content (a redaction); they are listed in the report. A key
 cannot span a formula.
 
+## Configuration
+
+A `gdr-clean.json` next to the files holds per-file settings; a global configuration at
+`$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/gdr-clean/gdr-clean.json` when `XDG_CONFIG_HOME`
+is unset) holds settings for every file. Same schema for both: `keep`, a list of strings the citation pass
+never splits, and `citeStyle`, one of `auto`, `word`, `tag`.
+
+The command line always wins: `--keep` extends the configuration lists (global, then per-file, then the
+flag), and `--cite-style` stands where given. Without the flag, `citeStyle` is the per-file value, then the
+global one, then `auto`. Invalid JSON or a wrong schema in either file is a usage error that names the file.
+
 ## Two exports (a content export and a doc export)
 
 The same research can be exported twice: a **content export** in which the formulas stay as inline and
@@ -123,9 +136,11 @@ display LaTeX (`$…$`, `$$…$$`), code stays in backticks, and there are no ci
 a **doc export** in the format above. Given together, the pair needs no `math.json` and no vision step: the
 content export is the text the doc export is about, so it decides what a glued digit is without guessing.
 
-- Pairing: `apply --text <content.md> <doc.md> -o …` (exactly one input), or automatically when the input
-  ends in `.docx.md` and the file with the same name minus `.docx` sits next to it. `--text` naming the input
-  itself is a usage error. Without a pair, the input runs in the doc-only mode above, unchanged. In pair mode
+- Pairing: `apply --text <content.md> <doc.md> -o …` (exactly one input), or automatically by complement
+  search: the input `X.docx.md` pairs with the file next to it named like itself minus `.docx` (`X.md`), and
+  the input `X.md` pairs with the file next to it named like itself with `.docx` inserted before the last
+  `.md` (`X.docx.md`). `--text` naming the input itself is a usage error. Without a complement, the input runs
+  in the doc-only mode above, unchanged. In pair mode
   `--cite-style` and `--keep` have no effect (the content text decides what a digit is), and `--no-refs` is a
   usage error.
 - Roles: the output body is the content export (its LaTeX, code and prose); the doc export is read for its
@@ -206,7 +221,9 @@ as `2024` and prices, which here are not sites). Code, URLs and footnotes are no
 - A README with the two-phase workflow, including the instruction for the vision step: "Read
   `<stem>.images/sheet.png`, fill `<stem>.math.json` with inline LaTeX, using each entry's context to resolve
   ambiguity," and naming the pair as the one-command path (`apply` on a `X.docx.md` with its `X.md` next to
-  it).
+  it). The README names the one-command invocation without an output flag (the complement is searched next to
+  the single input; the output is `name.clean.md`) and the Home Manager module (`programs.gdr-clean`, whose
+  `settings` are written to the global configuration).
 
 ## Out of scope
 
@@ -304,3 +321,12 @@ Found with the first content-plus-doc pair (2026-11-28):
     at the start of a doc line or right after a blockquote marker, against a content run `M.` at the start of a
     content line, with the next tokens equal, is the same list item and is reported as a `list-marker` artifact;
     the content's number stands. (2026-11-30)
+35. Without an output flag and without `--dry-run`, `apply` writes each input next to itself as
+    `<name>.clean.md` (its file name with `.clean` inserted before the last `.md`); the input is never
+    overwritten and the report names the targets. (2026-11-30)
+36. The complement search is symmetric: a single input `X.md` pairs automatically with the file next to it
+    named like itself with `.docx` inserted before the last `.md` (`X.docx.md`), not only the other way
+    round. (2026-11-30)
+37. A global configuration (`$XDG_CONFIG_HOME` or `~/.config`, then `gdr-clean/gdr-clean.json`) shares the
+    per-file schema, gains `citeStyle`, and sits under the per-file configuration and the flags; a present but
+    invalid global file is a usage error naming the file (a missing one is the default). (2026-11-30)
