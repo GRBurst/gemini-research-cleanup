@@ -1,0 +1,22 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    # CI runs once the repository is public
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - name: Allow unprivileged user namespaces (precaution, as the siblings)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Run the checks (native builds, capped; mirroring AGENTS.md)
+        run: |
+          F=git+file://$PWD
+          o=(--option eval-cache false)
+          cap=$((15 * 1024 * 1024))
+          for c in unit leak leak-selftest format hm; do
+            (ulimit -v $cap && exec timeout -s KILL 900 nix build --no-link -L "$F#checks.x86_64-linux.$c" "${o[@]}") || exit 1
+          done

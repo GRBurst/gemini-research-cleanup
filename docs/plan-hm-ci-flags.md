@@ -570,7 +570,7 @@ jobs:
        gdr-clean apply "My Report.md" -o my-report.md     # explicit target; the input is never overwritten
        gdr-clean apply *.md --out-dir clean/ --report r.json   # files get their slug names
 
-   Without an output flag, each input is written next to itself as `<name>.clean.md` (`.clean`
+   Without an output flag, each input is written next to itself as `name.clean.md` (the input's file name with `.clean`
    inserted before the last `.md`); `-o <file>` (one input), `--out-dir <dir>`, `--in-place` and
    `--dry-run` win when given (at most one of them). A second run on a cleaned file says
    `already clean` and changes nothing.
@@ -804,7 +804,7 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
 
 - **commit**: `hm-ci-flags: Home Manager module (programs.gdr-clean), packages/ restructure and the hm eval check`
 
-### T5 — CI workflow, README, version 0.3.0 (status: todo)
+### T5 — CI workflow, README, version 0.3.0 (status: done)
 
 - **goal**: `.github/workflows/check.yml` in the house shape (capped native check builds per check,
   the private-repo guard, the sysctl precaution); the README documents the one-command form, the

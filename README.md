@@ -23,6 +23,25 @@ The full rules are in [`docs/spec.md`](docs/spec.md).
     node bin/gdr-clean.mjs --help                                  # from a checkout
     nix build .#default                                            # a wrapper that finds magick
 
+## Home Manager
+
+The flake carries a Home Manager module that installs the tool and writes the global configuration:
+
+    # flake.nix
+    inputs.gdr-clean.url = "github:GRBurst/gemini-research-cleanup";
+
+    # your home configuration
+    imports = [ gdr-clean.homeModules.default ];
+    programs.gdr-clean.enable = true;
+    programs.gdr-clean.settings = {
+      keep = [ "Llama3" ];     # written to ~/.config/gdr-clean/gdr-clean.json
+      citeStyle = "word";
+    };
+
+`settings` is the tool's global configuration (spec §Configuration): `keep`, a list of name
+tokens whose digits are never split, and `citeStyle` (`auto`, `word` or `tag`). The file is
+written only when `settings` is non-empty, and the command line always wins over it.
+
 ## Workflow
 
 Two phases, because the formula images need eyes and the tool itself stays deterministic.
@@ -44,12 +63,14 @@ Two phases, because the formula images need eyes and the tool itself stays deter
 
 3. **Apply**:
 
-       gdr-clean apply "My Report.md" --dry-run                # a diff and the report, writes nothing
-       gdr-clean apply "My Report.md" -o my-report.md          # the input is never overwritten by default
+       gdr-clean apply "My Report.md"                     # writes "My Report.clean.md" next to it (the report names it)
+       gdr-clean apply "My Report.md" -o my-report.md     # explicit target; the input is never overwritten
        gdr-clean apply *.md --out-dir clean/ --report r.json   # files get their slug names
 
-   One of `-o <file>` (one input), `--out-dir <dir>`, `--in-place` or `--dry-run` is required. A second run on a
-   cleaned file says `already clean` and changes nothing.
+   Without an output flag, each input is written next to itself as `name.clean.md` (the input's file name with `.clean`
+   inserted before the last `.md`); `-o <file>` (one input), `--out-dir <dir>`, `--in-place` and
+   `--dry-run` win when given (at most one of them). A second run on a cleaned file says
+   `already clean` and changes nothing.
 
 An export without images needs no `extract`; one without a reference list is refused unless you pass `--no-refs` (then
 only escapes and headings are cleaned, and the report says so).
@@ -60,8 +81,11 @@ If you exported the research twice — a **content export** (formulas as LaTeX, 
 citations, no works cited) and a **doc export** (the raw format) — the pair needs no `math.json` and no
 vision step; the content text decides which glued digit is a citation.
 
-    gdr-clean apply "My Report.docx.md" -o my-report.md              # with "My Report.md" next to it
+    gdr-clean apply "My Report.docx.md"              # with "My Report.md" next to it; writes "My Report.docx.clean.md"
+    gdr-clean apply "My Report.md"                   # the search is symmetric: with "My Report.docx.md" next to it
     gdr-clean apply --text "My Report.md" "My Report.docx.md" -o my-report.md
+
+The one without `.docx` is the content export in both directions.
 
 The output body is the content export with `[^n]` footnotes where the doc export glues digits; the works
 cited is the doc export's list. The doc export's images are not decoded, and the prose check proves that
@@ -80,8 +104,9 @@ The tool never guesses.
   `)`, `%`, a closing `**` or a formula; `tag` converts digits after a claim-type tag (`\[Peer-Reviewed\]11`). Digits
   are only citations when 1 ≤ n ≤ the number of references. `[cite: 5, 11]` is always converted.
 - Names with digits (`Qwen3`, `SHA256`, `INT8`) are kept by a built-in list; extend it with `--keep <token>` or a
-  `gdr-clean.json` next to the files: `{"keep": ["Llama3"]}`. A capitalised word that was converted is listed in the
-  report as `name-like`, so a `--keep` can undo it.
+  `gdr-clean.json` next to the files: `{"keep": ["Llama3"]}` — or the global one at
+  `$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/…` when unset), which also takes `citeStyle`.
+  A capitalised word that was converted is listed in the report as `name-like`, so a `--keep` can undo it.
 - A decimal that may have swallowed a citation (`Apache 2.014` is `Apache 2.0` + `[^14]`) is never split by the tool:
   the report lists it with the candidate splits. To apply one, write `<stem>.overrides.json` (next to the input, or in
   `--work-dir`), literal text to replacement, applied to the body and to the `[^n]:` lines:
@@ -113,7 +138,8 @@ cleaned by hand ([`docs/replay.md`](docs/replay.md)).
 Gaps found by cleaning real exports afterwards, with candidate rules, are in [`docs/backlog.md`](docs/backlog.md).
 
 Tests come first, with synthetic fixtures only. The Nix checks (`unit`, `leak`, `leak-selftest`, `format`) are
-described in [`AGENTS.md`](AGENTS.md).
+described in [`AGENTS.md`](AGENTS.md). GitHub Actions runs the same checks as [`AGENTS.md`](AGENTS.md) — `unit`,
+`leak`, `leak-selftest`, `format`, `hm` — on every push and pull request, once the repository is public.
 
 ## License
 

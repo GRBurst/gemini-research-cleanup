@@ -26,3 +26,16 @@ test("readme.scope: points takeout exports elsewhere in one line", () => {
 test("readme.pair: names the pair as the one-command path, the auto-pair and the artifact tolerances", () => {
   for (const part of ["--text", ".docx.md", "one command", "artifact"]) assert.ok(readme.includes(part), part);
 });
+
+test("readme.default-target: names the one-command form and the default target", () => {
+  for (const part of ["name.clean.md", "inserted before the last"]) assert.ok(readme.includes(part), part);
+});
+
+test("readme.hm: names the Home Manager module, enable and the settings as the global config", () => {
+  for (const part of ["homeModules", "programs.gdr-clean.enable", "settings", "gdr-clean.json"]) assert.ok(readme.includes(part), part);
+});
+
+test("readme.development: says CI runs the same checks as AGENTS.md", () => {
+  assert.ok(/GitHub Actions/i.test(readme), readme);
+  assert.ok(readme.includes("AGENTS.md"), readme);
+});
