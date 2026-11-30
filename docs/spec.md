@@ -264,3 +264,6 @@ Found with the first content-plus-doc pair (2026-11-28):
     character is a `$`, a letter, or a digit (a digit only per 21); the doc export escapes its currency, and an
     escaped `$` or a `$` before any other character (the lone unit in `($)`, the rate in `$/MTok`) is a run.
     Without this, the doc's `\$` in a table header opens a span that swallows the rest of the table (2026-11-30).
+23. `escapeDollars` (both modes) masks a whitespace-free numeric math span (a `$<digit>…$` span holding no
+    whitespace, as in `$0$`) before escaping currency, so the span's opener is not escaped; the content export
+    holds such spans unescaped and pair mode must keep them tokenizable (2026-11-30).
