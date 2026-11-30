@@ -282,3 +282,6 @@ Found with the first content-plus-doc pair (2026-11-28):
     the formula's end and the suffix token is consumed on both sides. (2026-11-30)
 28. An unescaped `$` before a `(` also opens a math span when the span closes (the content export writes
     intervals such as `$(t_k + 0.5, t_k + 5.0]$`); without a close the `$` stays in a run. (2026-11-30)
+29. The doc wraps numbered lists in blockquotes (`> 1.`, `> 2.`) where the content uses plain numbering
+    (`1.`, `2.`). A doc token that is a lone `>` (a blockquote marker) is reported as a `blockquote` artifact
+    and skipped; a `>` on the content side with no doc counterpart still refuses. (2026-11-30)
