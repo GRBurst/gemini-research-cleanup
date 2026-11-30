@@ -132,7 +132,8 @@ content export is the text the doc export is about, so it decides what a glued d
   citation sites and its reference list only. Its images are not decoded; no `<stem>.math.json` is required
   and no `extract` is needed.
 - Alignment: both files are read as token streams. A token is a math span (a `$…$` or `$$…$$` span,
-  recognized as in the doc-only mode: a `$` that does not sit before a digit, paired with the next such `$`),
+  recognized as in the doc-only mode: a `$` that does not sit before a digit or a `/` (currency, as in
+  `$4.00` and `$/MTok`), paired with the next such `$`),
   an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
   backticks; a table rule line (cells holding only `-` and `:`) is one token. Walking the doc stream against
   the content stream, a doc token matches when it equals the content token, when it is the content token plus
@@ -251,3 +252,6 @@ Found with the first content-plus-doc pair (2026-11-28):
 19. Table rule lines of a pair match when their cell counts are equal; the padding and alignment colons
     differ between the exports and are not semantic. `--no-refs` given with an automatic pair (no `--text`)
     is a usage error, as with an explicit pair (2026-11-30).
+20. In a pair's token stream, a `$` before a `/` (a per-unit currency rate, as in `$/MTok`) does not open a
+    math span; the content export leaves such rates unescaped, the doc export escapes them, and both must
+    tokenize to the same run (2026-11-30).
