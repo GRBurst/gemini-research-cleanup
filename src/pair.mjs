@@ -295,7 +295,7 @@ function trySpan(D, content, j) {
  *   inserts: {ids: number[], group: string, afterIndex: number, docLine: number, docStart: number,
  *   docToken: string, stemLen?: number}[],
  *   formulas: {n: number, docLine: number}[],
- *   artifacts: {kind: "list-marker"|"span"|"doc-only-image"|"blockquote", line: number, text: string}[] }
+ *   artifacts: {kind: "list-marker"|"span"|"doc-only-image"|"blockquote"|"escape", line: number, text: string}[] }
  * | { ok: false, code: "alignment", reason: string, docIndex: number, contentIndex: number,
  *   docLine: number, contentLine: number }}
  */
@@ -422,6 +422,13 @@ export function align(doc, content) {
     }
     if (D.type === "run" && C.type === "run") {
       if (D.text === C.text) {
+        i++;
+        j++;
+        continue;
+      }
+      // the docx double-escapes: a stray escaped backslash in the doc (the doc's \\x vs the content's \x) is an artifact (amendment 32)
+      if (D.text.replace(/\\/g, "") === C.text || C.text.replace(/\\/g, "") === D.text) {
+        artifacts.push({ kind: "escape", line: D.line, text: D.text });
         i++;
         j++;
         continue;

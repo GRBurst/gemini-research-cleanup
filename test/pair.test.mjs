@@ -84,6 +84,13 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: a doc run with stray escaped backslashes (the docx's double escape, \\\\.) matches the content's \\.(amendment 32)", () => {
+  const BS = "\\";
+  const a = alignT("a " + BS + BS + "." + BS + BS + "." + BS + BS + ".|new: b", "a ...|new: b");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => x.kind), ["escape"]);
+});
+
 test("pair.align.matches: a line-continuation backslash (raw in the content, escaped in the doc) tokenizes alike (amendment 31)", () => {
   const BS = "\\";
   const a = alignT("x " + BS + BS + "\n" + "y", "x " + BS + "\n" + "y");
