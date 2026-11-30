@@ -86,8 +86,9 @@ override); 2 usage error.
 
 - `word`: digits (1–3) glued to a letter, `)`, `%`, `}`, a closing `**` or `*` (one that follows a word character or
   punctuation, not an opening `**1 – 49 LOC**`), a closing quote (`"` or `\"` after a word character or punctuation,
-  not an opening one), or a formula, followed by at most one of `, . ; : ! ?
-  ) ]` and then a space, `|` or the end of the line.
+  not an opening one), or a formula, followed by at most one of `, . ; : ! ? ) ]` or an em dash (—), and, when that
+  mark is a closing bracket (`)` or `]`), by one further such mark or an em dash; in every case a space, `|` or the
+  end of the line follows.
 - `tag`: digits glued to the closing `]` of a claim-type tag (`[Peer-Reviewed]11`, whatever follows, unless more
   digits); a bracket text counts as a tag
   when it is followed by glued digits in the file at least twice (the built-in set `Peer-Reviewed`, `Preprint`,
@@ -107,8 +108,13 @@ Digits glued to a word are sometimes part of the name: `Qwen3`, `GPT-5`, `R1`, `
   run of letters and digits that ends in the glued digits.
 - A decimal followed by more digits (`\d+\.\d{2,}`) is never converted automatically; it is listed in the report with
   its line number and the candidate splits, and is applied only through an overrides file.
+- A glued run read whole that exceeds the number of references is listed in the report with its line number and the
+  candidate splits in range (the last one to three digits as the citation), never converted; an override applies one.
+- An arXiv id with a version (`\d{4}\.\d{4,5}v\d+`, as in `arXiv:2501.01234v1`) is never a citation site: the version
+  digits stay, and the id is listed with the remaining glued digits.
 - Any other glued number whose word looks like a name (a capitalised word or one that already holds digits, such as
-  `Llama3`) is converted like any citation and listed in the report as `name-like`, with its line and context, so a
+  `Llama3`), or whose word is one or two letters long (`v2`, `x4` and `k8` are names far more often than
+  citations), is converted like any citation and listed in the report as `name-like`, with its line and context, so a
   `--keep` can undo it.
 
 ## Overrides
@@ -204,10 +210,13 @@ output, with line numbers. Fixing one is an override, never silent.
 
 After the conversion the report lists every remaining site where one to four digits are glued to a letter, `%`, `)`,
 `*` or a formula (`Qwen3`, `90%7`, `(f)4`, `$x$28`), and every decimal with two to four fraction digits after a word
-(`Apache 2.014`), once per distinct token with its first line and 25 characters of left context, for an eyeball check
-of what the rules left alone (the `glued.mjs` helper of the first batches, built in; it also listed plain numbers such
-as `2024` and prices, which here are not sites). Code, URLs and footnotes are not scanned. The terminal shows the first
-40; `--report` has them all.
+(`Apache 2.014`) or with four or more fraction digits wherever it sits (`0.53324`), and every integer after
+`Table`, `Figure`, `Section`, `Eq.` or `Fig.` that is three digits long or longer than every other integer after the
+same label in the file (`Table 91`), the decimals and the label integers with their candidate splits in range (the
+last one to three digits as the citation), once per distinct token with its first line and 25 characters of left
+context, for an eyeball check of what the rules left alone (the `glued.mjs` helper of the first batches, built in; it
+also listed plain numbers such as `2024` and prices, which here are not sites). Code, URLs and footnotes are not
+scanned. The terminal shows the first 40; `--report` has them all.
 
 ## Done means
 
@@ -330,3 +339,20 @@ Found with the first content-plus-doc pair (2026-11-28):
 37. A global configuration (`$XDG_CONFIG_HOME` or `~/.config`, then `gdr-clean/gdr-clean.json`) shares the
     per-file schema, gains `citeStyle`, and sits under the per-file configuration and the flags; a present but
     invalid global file is a usage error naming the file (a missing one is the default). (2026-11-30)
+
+Found with the replay of batch 4 (the seven exports of pi-task-router's `docs/research/`, `docs/backlog.md`):
+
+38. The `word` rule allows a second mark after the digits when the first is a closing bracket (`)` or `]`), and
+    counts the em dash (—) as a separator: `models3),`, `cost12);` and `claim7)—` are sites (batch 4 left about 30
+    such sites unconverted, each an override). The digits-before-`)` shape (`latency)4 `) is unchanged (2026-11-30).
+39. A glued run that read whole exceeds the number of references is listed with its candidate splits in range
+    (the last one to three digits as the citation), as the decimal case is listed; it is never converted
+    (`F119` is `F1` plus 19) (2026-11-30).
+40. The remaining-glued listing gains two shapes, listed with their candidate splits in range and never converted:
+    a decimal with four or more fraction digits wherever it sits (`0.53324` is `0.533` plus 24), and an integer
+    after `Table`, `Figure`, `Section`, `Eq.` or `Fig.` that is three digits long or longer than every other
+    integer after the same label in the file (`Table 91` is `Table 9` plus 1) (2026-11-30).
+41. An arXiv id with a version (`\d{4}\.\d{4,5}v\d+`, as in `arXiv:2501.01234v1`) is never a citation site, built in
+    (batch 4 needed a keep entry per id) (2026-11-30).
+42. A conversion whose word is one or two letters long is listed as `name-like` with the other name-like
+    conversions (`CR-Bench-v2` became `v[^2]` silently in batch 4) (2026-11-30).
