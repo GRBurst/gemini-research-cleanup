@@ -447,6 +447,21 @@ export function align(doc, content, docRaw = "") {
         j++;
         continue;
       }
+      // a numbered list item the docx renumbered (doc > 3. vs content 1.) is an artifact (amendment 34)
+      if (
+        /^\d{1,2}\.$/.test(D.text) &&
+        /^\d{1,2}\.$/.test(C.text) &&
+        (i === 0 || doc[i - 1].text === ">" || D.line > doc[i - 1].line) &&
+        (j === 0 || C.line > content[j - 1].line) &&
+        i + 1 < doc.length &&
+        j + 1 < content.length &&
+        doc[i + 1].text === content[j + 1].text
+      ) {
+        artifacts.push({ kind: "list-marker", line: D.line, text: D.text });
+        i++;
+        j++;
+        continue;
+      }
       const site = splitSite(D.text, C.text);
       if (site) {
         sites.push({ n: site.digits, stemLen: site.stemLen, contentIndex: j, docLine: D.line, docStart: D.start, docToken: D.text });

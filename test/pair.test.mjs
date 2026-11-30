@@ -91,6 +91,17 @@ test("pair.align.matches: a doc run with stray escaped backslashes (the docx's d
   assert.deepEqual(a.artifacts.map((x) => x.kind), ["escape"]);
 });
 
+test("pair.align.matches: a numbered list item the docx renumbered (doc > 3. vs content 1.) is reported and skipped (amendment 34)", () => {
+  const a = alignT("> 3. Minimum sample", "1. Minimum sample");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => x.kind), ["blockquote", "list-marker"]);
+});
+
+test("pair.align.refusals: a numbered run mid-line is not a list marker and still refuses (amendment 34)", () => {
+  const a = alignT("step 3. goes here", "step 1. goes here");
+  assert.equal(a.ok, false);
+});
+
 test("pair.align.matches: a content list marker the doc escaped (a code operator, no doc token) is reported and skipped (amendment 33)", () => {
   const BS = "\\";
   const A = "*";
