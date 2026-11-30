@@ -141,7 +141,9 @@ content export is the text the doc export is about, so it decides what a glued d
   citation glued to a formula). Two docx artifact tolerances apply, each reported: a lone `*`, `-` or `+` token
   matches any of the others (a list marker), and a doc token (minus a citation run) matches two or more
   consecutive content tokens when it equals them with all spaces removed (the docx export drops spaces around
-  code-span words). The doc export's
+  code-span words). Table rule lines match when their cell counts are equal (the two exports render the same
+  table's rule with different padding and alignment colons); a different cell count is a different table. The
+  doc export's
   works-cited section (from its `#### **Works cited**` heading to the end of the file) has no counterpart and
   is skipped (its image-def lines are stripped before the reference list is parsed, as in the doc-only mode).
   Any other difference — an extra, missing or different token, or a trailing run of five or more digits —
@@ -246,3 +248,6 @@ Found with the first content-plus-doc pair (2026-11-28):
 18. The owner-asserted `[^n]` absorbs the doc's digit run even on a stem that holds digits (version-like
     names such as `Fable 5.x` are precisely where the override is the named fix); the automatic site form
     still requires a digit-free content token (2026-11-30).
+19. Table rule lines of a pair match when their cell counts are equal; the padding and alignment colons
+    differ between the exports and are not semantic. `--no-refs` given with an automatic pair (no `--text`)
+    is a usage error, as with an explicit pair (2026-11-30).
