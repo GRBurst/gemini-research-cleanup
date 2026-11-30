@@ -84,6 +84,12 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: an escaped marker (doc \\+) matches the content's bare list token (amendment 25)", () => {
+  const a = alignT("a **Parent \\+ 1 active child** b", "a **Parent + 1 active child** b");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => `${x.kind}:${x.text}`), ["list-marker:+"]);
+});
+
 test("pair.tokenize.math: a corrupted doc span ($ before {) opens math; an escaped lone * contributes no token (amendment 24)", () => {
   const t = tokenize("then a ${K}^{=}0$\\*: the rest");
   assert.deepEqual(seq(t), ["run:then", "run:a", "math:${K}^{=}0$", "run::", "run:the", "run:rest"]);

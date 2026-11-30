@@ -370,6 +370,17 @@ export function align(doc, content) {
       j++;
       continue;
     }
+    if (
+      ((D.type === "list" && C.type === "run") || (D.type === "run" && C.type === "list")) &&
+      D.text === C.text &&
+      D.text.length === 1
+    ) {
+      // an escaped marker (the doc's \+, a run) against the other export's bare list token (amendment 25)
+      artifacts.push({ kind: "list-marker", line: D.line, text: D.text });
+      i++;
+      j++;
+      continue;
+    }
     if (D.type === "run" && C.type === "run") {
       if (D.text === C.text) {
         i++;
