@@ -274,3 +274,6 @@ Found with the first content-plus-doc pair (2026-11-28):
     sits inside the formula. (2026-11-30)
 25. An escaped list character in one export (the doc's `\+` in a table cell, tokenized as a run) matches the
     other export's bare list token; it is reported as a list-marker artifact. (2026-11-30)
+26. A doc image without a formula counterpart at the same place in the content (a chart the content export
+    dropped) is reported as a `doc-only-image` artifact and skipped. If a 1-4 digit run is glued to such an image,
+    the run is a citation with no anchor and the alignment refuses. (2026-11-30)
