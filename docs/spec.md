@@ -131,9 +131,10 @@ content export is the text the doc export is about, so it decides what a glued d
 - Roles: the output body is the content export (its LaTeX, code and prose); the doc export is read for its
   citation sites and its reference list only. Its images are not decoded; no `<stem>.math.json` is required
   and no `extract` is needed.
-- Alignment: both files are read as token streams. A token is a math span (a `$…$` or `$$…$$` span,
-  recognized as in the doc-only mode: a `$` that does not sit before a digit or a `/` (currency, as in
-  `$4.00` and `$/MTok`), paired with the next such `$`),
+- Alignment: both files are read as token streams. A token is a math span (a `$…$` or `$$…$$` span; a `$`
+  opens a span when it does not sit before a digit or a `/` (currency, as in `$4.00` and `$/MTok`), or when
+  it sits before a digit and the span it closes holds no whitespace (a one-token number as math, as in `$0$`);
+  the close is the next `$` that does not sit before a digit, or the next `$$`),
   an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
   backticks; a table rule line (cells holding only `-` and `:`) is one token. Walking the doc stream against
   the content stream, a doc token matches when it equals the content token, when it is the content token plus
@@ -255,3 +256,6 @@ Found with the first content-plus-doc pair (2026-11-28):
 20. In a pair's token stream, a `$` before a `/` (a per-unit currency rate, as in `$/MTok`) does not open a
     math span; the content export leaves such rates unescaped, the doc export escapes them, and both must
     tokenize to the same run (2026-11-30).
+21. In a pair's token stream, a `$` before a digit opens a math span only when it is closed and the span
+    holds no whitespace (a one-token number as math, as in `$0$`); an unclosed or spaced `$<digit>` span is a
+    run (currency, as in “between $5 and $10”) (2026-11-30).
