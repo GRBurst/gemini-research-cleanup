@@ -300,3 +300,7 @@ Found with the first content-plus-doc pair (2026-11-28):
     whose doc position is the escaped form of the same marker (the doc's `\*` contributes no token) is reported
     as a `list-marker` artifact and skipped; a bare marker with a doc counterpart still matches or refuses as
     before. (2026-11-30)
+34. The docx renumbers numbered lists in its own global sequence: a doc run `N.` (one or two digits) that sits
+    at the start of a doc line or right after a blockquote marker, against a content run `M.` at the start of a
+    content line, with the next tokens equal, is the same list item and is reported as a `list-marker` artifact;
+    the content's number stands. (2026-11-30)
