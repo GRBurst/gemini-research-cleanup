@@ -280,3 +280,5 @@ Found with the first content-plus-doc pair (2026-11-28):
 27. Extends 16: a citation glued to a formula may carry a punctuation suffix inside the doc token (the doc's
     `…$w_r = 0.027$1)` is `1` plus `)`). The suffix must equal the next content token exactly; the site sits at
     the formula's end and the suffix token is consumed on both sides. (2026-11-30)
+28. An unescaped `$` before a `(` also opens a math span when the span closes (the content export writes
+    intervals such as `$(t_k + 0.5, t_k + 5.0]$`); without a close the `$` stays in a run. (2026-11-30)
