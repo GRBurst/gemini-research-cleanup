@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanDocument } from "../src/clean.mjs";
-import { rawDoc, cleanRefs } from "./fixtures.mjs";
+import { rawDoc, cleanRefs, scratch, write, read, join } from "./fixtures.mjs";
+import { runCli } from "./helpers.mjs";
 
 const titles = (n) => Array.from({ length: n }, (_, i) => `Ref${i + 1}`);
 
@@ -199,4 +200,56 @@ test("cite.word.two-mark-tag: the tag style leaves the word site alone (amendmen
 test("cite.auto.two-mark-count: the new word shape counts toward the auto detection (amendment 38)", () => {
   const r = cleanDocument(rawDoc("w1 models3), a \\[Preprint\\]1 x \\[Preprint\\]2 y\n", { refs: titles(5) }));
   assert.equal(r.report.cite.used, "word");
+});
+
+test("cite.long-run: a run read whole over the references is listed with its in-range splits, never converted (amendment 39)", () => {
+  const r = report("intro\nSee F119 and RQ354 v117 end\n");
+  assert.ok(r.output.includes("See F119 and RQ354 v117 end"), r.output); // nothing converted
+  const long = r.report.ambiguous.filter((a) => a.kind === "long-run");
+  assert.deepEqual(
+    long.map((a) => [a.line, a.token, a.splits]),
+    [
+      [2, "F119", ["F11+9", "F1+19"]],
+      [2, "RQ354", ["RQ35+4"]],
+      [2, "v117", ["v11+7", "v1+17"]],
+    ],
+  );
+  assert.ok(long[0].context.includes("F119"), long[0].context);
+});
+
+test("cite.long-run-boundary: a leading-zero or one-digit run does not exceed the references (amendment 39)", () => {
+  const r = report("a21 b20 c0 d01 e2026 f123.\n", { n: 20 });
+  assert.ok(r.output.includes("a21 b[^20] c0 d01 e2026 f123."), r.output);
+  const long = r.report.ambiguous.filter((a) => a.kind === "long-run");
+  assert.deepEqual(
+    long.map((a) => [a.line, a.token, a.splits]),
+    [
+      [1, "a21", ["a2+1"]],
+      [1, "f123", ["f12+3"]],
+    ],
+  );
+});
+
+test("cite.long-run-kept: a kept word over the references is not listed (amendment 39)", () => {
+  const r = report("x SHA256 y\n", { n: 5 });
+  assert.ok(r.output.includes("SHA256"), r.output);
+  assert.deepEqual(r.report.ambiguous.filter((a) => a.kind === "long-run"), []);
+});
+
+test("cite.long-run-report: the terminal line and the JSON field (amendment 39)", () => {
+  const d = scratch();
+  const f = write(d, "r.md", rawDoc("intro\nSee F119 and RQ354 v117 end\n", { refs: titles(20) }));
+  const rep = join(d, "r.json");
+  const r = runCli(["apply", f, "-o", join(d, "o.md"), "--report", rep]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes("    line 2 long-run F119 (splits: F11+9, F1+19): intro See F119 and "), r.stdout);
+  const [obj] = JSON.parse(read(rep));
+  assert.deepEqual(
+    obj.ambiguous.filter((a) => a.kind === "long-run").map((a) => [a.line, a.token, a.splits]),
+    [
+      [2, "F119", ["F11+9", "F1+19"]],
+      [2, "RQ354", ["RQ35+4"]],
+      [2, "v117", ["v11+7", "v1+17"]],
+    ],
+  );
 });

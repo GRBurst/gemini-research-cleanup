@@ -109,6 +109,23 @@ export function citeBody(text, ctx) {
   const wordOf = (offset, digits, s) => /[A-Za-z0-9]*$/.exec(s.slice(Math.max(0, offset - 40), offset))[0] + digits;
   const wordSites = [...out.matchAll(WORD_RE)].filter((m) => inRange(m[1]) && !keep.has(wordOf(m.index, m[1], out))).length;
 
+  // amendment 39: a word run read whole over the number of references is listed with its in-range splits
+  // (the last one to three digits as the citation), never converted; a kept word is not a site at all,
+  // so it is not listed. (T4 adds the arXiv disjunct to the guard.)
+  for (const m of out.matchAll(WORD_RE)) {
+    const digits = m[1];
+    if (Number(digits) <= nrefs || keep.has(wordOf(m.index, digits, out))) continue;
+    const token = wordOf(m.index, digits, out);
+    const splits = [];
+    for (let j = 1; j <= Math.min(3, digits.length - 1); j++) {
+      const cite = digits.slice(digits.length - j);
+      if (inRange(cite)) splits.push(`${token.slice(0, -j)}+${cite}`);
+    }
+    if (splits.length) {
+      ambiguous.push({ kind: "long-run", line: lineOf(out, m.index), token, splits, context: show(context(out, m.index, digits.length)) });
+    }
+  }
+
   const used = style === "auto" ? (tagSites > wordSites ? "tag" : "word") : style;
 
   out = out.replace(TAG_RE, (m, open, label, close, digits, offset, s) => {
