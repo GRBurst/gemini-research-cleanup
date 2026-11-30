@@ -173,8 +173,8 @@ planted red once and seen fail. Boxes are ticked when the red was actually obser
 | symmetric search (T3) | drop the `else if (base.endsWith(".md"))` branch (one-directional only) | `cli.pair.auto-content-side` — exit 1, the doc-only refusal naming `--no-refs` | ☑ |
 | regular-file guard (T3) | drop the `.isFile()` check (use `existsSync`) | `cli.pair.auto-dir-not-file` — `readFileSync` on a directory throws (EISDIR, non-zero exit) | ☑ |
 | `--text` wins over the complement (T3) | run the complement search even when `opts.text` is set | `cli.pair.auto-text-wins` — the report names the neighbor instead of `S.md` | ☑ |
-| hm: enabled puts the package (T4) | remove the `home.packages = [ cfg.package ];` line | `nix build …hm` fails at eval with `hm: enabled puts the package on home.packages` | ☐ |
-| hm: settings gate (T4) | drop the `mkIf (cfg.settings != { })` (always write the file) | `nix build …hm` fails with `hm: empty settings write no config file` | ☐ |
+| hm: enabled puts the package (T4) | remove the `home.packages = [ cfg.package ];` line | `nix build …hm` fails at eval with `hm: enabled puts the package on home.packages` | ☑ |
+| hm: settings gate (T4) | drop the `mkIf (cfg.settings != { })` (always write the file) | `nix build …hm` fails with `hm: empty settings write no config file` | ☑ |
 
 ## Coverage gap
 
@@ -402,7 +402,7 @@ X.md next to X.docx.md)`.
 stdenvNoCC.mkDerivation {
   pname = "gdr-clean";
   version = (lib.importJSON ../package.json).version;
-  src = ./.;
+  src = ./..;
   nativeBuildInputs = [ makeWrapper ];
   dontBuild = true;
   installPhase = ''
@@ -484,7 +484,7 @@ and inside the existing `checks = forAll (pkgs: let leak = …; in { … })`, ad
       ];
     in {
       ...
-      hm = pkgs.runCommand "hm" "${builtins.toJSON assertions}\ntouch $out";
+      hm = pkgs.runCommand "hm" { } "${builtins.toJSON assertions}\ntouch $out";
     };
 ```
 
@@ -757,7 +757,7 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `hm-ci-flags: symmetric complement search (X.md next to X.docx.md pairs too) (amendment 36)`
 
-### T4 — Home Manager module, packages/ restructure, the hm eval check (status: todo)
+### T4 — Home Manager module, packages/ restructure, the hm eval check (status: done)
 
 - **goal**: one package definition in `packages/gdr-clean.nix` (flake `packages` and the module
   default both `callPackage` it); the `home-manager` input and `homeModules.default`;
