@@ -138,7 +138,7 @@ export function cleanPair(docRaw, contentRaw, { overrides = {} } = {}) {
   const docTok = tokenize(split.body); // the raw doc body: physical file lines for the report
   const conRawT = tokenize(rawC); // the raw content: physical file lines for refusal messages
   const conT = tokenize(c); // the transformed content: insertion offsets (P1: same token stream as conRawT)
-  const al = align(docTok.tokens, conT.tokens);
+  const al = align(docTok.tokens, conT.tokens, split.body);
   if (!al.ok) {
     const dTok = al.docIndex < docTok.tokens.length ? docTok.tokens[al.docIndex] : null;
     const cTok = al.contentIndex < conRawT.tokens.length ? conRawT.tokens[al.contentIndex] : null;

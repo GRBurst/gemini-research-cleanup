@@ -215,6 +215,13 @@ export function tokenize(text) {
 // the number of cells (columns) of a table rule line
 const ruleCells = (text) => text.split("|").filter((c) => c.trim() !== "").length;
 
+// the doc's raw text immediately before offset `start` (past whitespace) is the escaped form of marker `ch`
+function escapedMarkerBefore(raw, start, ch) {
+  let k = start - 1;
+  while (k >= 0 && /\s/.test(raw[k])) k--;
+  return k >= 1 && raw[k] === ch && raw[k - 1] === "\\";
+}
+
 // D = stem + digits(1-4) + suffix, C = stem + suffix, no digit in C (a citation site)
 function splitSite(D, C) {
   const L = D.length - C.length;
@@ -298,8 +305,9 @@ function trySpan(D, content, j) {
  *   artifacts: {kind: "list-marker"|"span"|"doc-only-image"|"blockquote"|"escape", line: number, text: string}[] }
  * | { ok: false, code: "alignment", reason: string, docIndex: number, contentIndex: number,
  *   docLine: number, contentLine: number }}
+ * @param {string} [docRaw] the raw doc body (with escapes): the oracle for escaped markers (amendment 33)
  */
-export function align(doc, content) {
+export function align(doc, content, docRaw = "") {
   const sites = [];
   const groups = [];
   const inserts = [];
@@ -411,6 +419,12 @@ export function align(doc, content) {
       // an escaped marker (the doc's \+, a run) against the other export's bare list token (amendment 25)
       artifacts.push({ kind: "list-marker", line: D.line, text: D.text });
       i++;
+      j++;
+      continue;
+    }
+    if (C.type === "list" && D.type === "run" && docRaw && escapedMarkerBefore(docRaw, D.start, C.text)) {
+      // a content list marker the doc escaped (a code operator, no doc token) is an artifact (amendment 33)
+      artifacts.push({ kind: "list-marker", line: D.line, text: C.text });
       j++;
       continue;
     }

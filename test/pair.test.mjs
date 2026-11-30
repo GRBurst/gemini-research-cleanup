@@ -10,7 +10,7 @@ import { rawPair, rawDoc, cleanRefs, scratch, write, read, existsSync, join } fr
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
 
 // align over tokenized texts; the doc side is the first argument (plan two-exports).
-const alignT = (doc, content) => align(tokenize(doc).tokens, tokenize(content).tokens);
+const alignT = (doc, content) => align(tokenize(doc).tokens, tokenize(content).tokens, doc);
 
 const SITES = (a) => a.sites.map((s) => [s.n, s.stemLen, s.contentIndex, s.docLine, s.docToken]);
 
@@ -89,6 +89,14 @@ test("pair.align.matches: a doc run with stray escaped backslashes (the docx's d
   const a = alignT("a " + BS + BS + "." + BS + BS + "." + BS + BS + ".|new: b", "a ...|new: b");
   assert.ok(a.ok, a.reason);
   assert.deepEqual(a.artifacts.map((x) => x.kind), ["escape"]);
+});
+
+test("pair.align.matches: a content list marker the doc escaped (a code operator, no doc token) is reported and skipped (amendment 33)", () => {
+  const BS = "\\";
+  const A = "*";
+  const a = alignT(`a (sigma ${BS}${A} Math.SQRT2);`, `a (sigma ${A} Math.SQRT2);`);
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => x.kind), ["list-marker"]);
 });
 
 test("pair.align.matches: a line-continuation backslash (raw in the content, escaped in the doc) tokenizes alike (amendment 31)", () => {
