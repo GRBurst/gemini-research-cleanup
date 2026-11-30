@@ -81,6 +81,9 @@ export async function apply(argv, io) {
       if (existsSync(neighbor)) textGiven = neighbor;
     }
     if (textGiven) {
+      if (opts.noRefs) {
+        return usage(io, "--no-refs does not apply to a pair: the doc export's reference list is used");
+      }
       // no config, no math.json; the overrides come from the doc stem
       const stem = stemOf(f);
       const workDir = workDirOf(f, io.cwd, opts.workDir);

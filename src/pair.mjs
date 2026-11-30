@@ -153,6 +153,9 @@ export function tokenize(text) {
   return { tokens };
 }
 
+// the number of cells (columns) of a table rule line
+const ruleCells = (text) => text.split("|").filter((c) => c.trim() !== "").length;
+
 // D = stem + digits(1-4) + suffix, C = stem + suffix, no digit in C (a citation site)
 function splitSite(D, C) {
   const L = D.length - C.length;
@@ -289,7 +292,10 @@ export function align(doc, content) {
       continue;
     }
     if (D.type === "rule" && C.type === "rule") {
-      if (D.text === C.text) {
+      // a rule line is one token; the exports render the same table's rule with different padding and
+      // alignment colons (amendment 19). The invariant is the cell count — the table's columns:
+      // equal counts match, a different count is a different table.
+      if (ruleCells(D.text) === ruleCells(C.text)) {
         i++;
         j++;
         continue;

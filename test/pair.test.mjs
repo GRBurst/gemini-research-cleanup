@@ -275,6 +275,12 @@ test("pair.align.matches: an owner-asserted [^n] absorbs the doc's digits on a d
   assert.equal(alignT("5.x3.\n", "5.x[^2].\n").reason, "different token"); // the digits must match the assertion
 });
 
+test("pair.align.matches: table rules match across the exports' padding when the cell count is equal", () => {
+  // the two exports draw the same table's rule line with different padding and alignment colons
+  assert.equal(alignT("| :---- | :---- |\n", "| ----- | ----- |\n").ok, true);
+  assert.equal(alignT("| :---- | :---- | :---- |\n", "| ----- | ----- |\n").reason, "different token"); // different table
+});
+
 test("pair.align.refusals: a leading digit run is a difference, not a site; a zero-padded run is not a digit run", () => {
   // doc-only never glues a citation at the start of a token (GLUED_AFTER requires a preceding character),
   // and a digit run starting with 0 is not a reference number (inRange rejects it)
@@ -745,6 +751,15 @@ test("cli.pair.auto: X.docx.md with its X.md next to it pairs automatically", ()
   assert.equal(r.status, 0, r.stderr);
   assert.equal(read(o), EXPECTED);
   assert.ok(r.stdout.includes(`paired with: ${c} (content export)`), r.stdout);
+});
+
+test("cli.pair.auto-no-refs: --no-refs with an automatic pair is a usage error (amendment 17)", () => {
+  const d = scratch();
+  write(d, "R.md", PAIR.content);
+  const p = write(d, "R.docx.md", PAIR.doc);
+  const r = runCli(["apply", p, "--no-refs", "-o", join(d, "o.md")]);
+  assert.equal(r.status, 2, r.stderr);
+  assert.ok(r.stderr.includes("--no-refs does not apply to a pair"), r.stderr);
 });
 
 test("cli.pair.dry-run: a pair dry-run diffs the content export against the output and writes nothing", () => {
