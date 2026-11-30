@@ -267,3 +267,8 @@ Found with the first content-plus-doc pair (2026-11-28):
 23. `escapeDollars` (both modes) masks a whitespace-free numeric math span (a `$<digit>…$` span holding no
     whitespace, as in `$0$`) before escaping currency, so the span's opener is not escaped; the content export
     holds such spans unescaped and pair mode must keep them tokenizable (2026-11-30).
+24. (a) In a pair's token stream, an unescaped `$` before a `{` also opens a math span: the doc export corrupts
+    span interiors (e.g. `$K^* = 0$` becomes `${K}^{=}0$`), and the (math, math) tolerance pairs the corrupted span
+    with its clean content counterpart. (b) A lone escaped `*` (the docx pipeline's `\*`, a star the export pushed
+    outside a corrupted span) is not a list token and contributes no token; in the content export the same star
+    sits inside the formula. (2026-11-30)
