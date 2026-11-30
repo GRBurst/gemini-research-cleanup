@@ -32,7 +32,8 @@ export function tokenize(text) {
   // (an escaped $ is currency in the doc export and never opens a math span; amendment 22)
   const chars = [];
   for (let i = 0; i < n; i++) {
-    if (text[i] === "\\" && i + 1 < n) {
+    // a backslash before a newline is a line continuation, not an escape (amendment 31)
+    if (text[i] === "\\" && i + 1 < n && text[i + 1] !== "\n") {
       chars.push({ ch: text[i + 1], off: i + 1, esc: true });
       i++;
     } else chars.push({ ch: text[i], off: i });

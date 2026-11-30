@@ -84,6 +84,17 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: a line-continuation backslash (raw in the content, escaped in the doc) tokenizes alike (amendment 31)", () => {
+  const BS = "\\";
+  const a = alignT("x " + BS + BS + "\n" + "y", "x " + BS + "\n" + "y");
+  assert.ok(a.ok, a.reason);
+});
+
+test("pair.tokenize.tokens: a backslash before a newline is a lone backslash character (amendment 31)", () => {
+  const t = tokenize("x \\\ny");
+  assert.deepEqual(seq(t), ["run:x", "run:\\", "run:y"]);
+});
+
 test("pair.align.matches: a span citation glued before the sentence dot (amendment 30)", () => {
   const a = alignT("abcde2. x", "abc de. x");
   assert.ok(a.ok, a.reason);
