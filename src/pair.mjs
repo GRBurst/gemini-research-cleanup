@@ -263,18 +263,27 @@ function trySpan(D, content, j) {
     return null;
   };
   // the no-citation form first: the doc token is exactly the concatenation. This must be tried before
-  // the run scan, which walks back over the whole tail and would otherwise mistake a digit run inside
-  // the text (the 200 of "$200/mo)") for a citation run.
+  // the run scan, which would otherwise mistake a digit run inside the text (the 200 of "$200/mo)")
+  // for a citation run (amendment 15).
   const none = tryMatch(D, "", "");
   if (none) return none;
-  let a = D.length;
-  while (a > 0 && !/\d/.test(D[a - 1])) a--;
-  let b = a;
-  while (b > 0 && /\d/.test(D[b - 1])) b--;
-  if (b < a && a - b <= 4) {
-    return tryMatch(D.slice(0, b) + D.slice(a), D.slice(b, a), D.slice(a));
+  // the citation run (amendment 30): the docx may drop the code backticks that keep the run away from
+  // the punctuation ("4be4cb4)9."), so it is searched among ALL 1-4 digit runs of the token. Exactly
+  // one run may reproduce the content concatenation; none or several is a refusal.
+  const matches = [];
+  for (let b = 0; b < D.length; b++) {
+    if (!/\d/.test(D[b])) continue;
+    let a = b;
+    while (a < D.length && /\d/.test(D[a])) a++;
+    if (a - b > 4) continue;
+    const hit = tryMatch(D.slice(0, b) + D.slice(a), D.slice(b, a), D.slice(a));
+    if (hit) {
+      matches.push(hit);
+      if (matches.length > 1) return null;
+    }
+    b = a - 1;
   }
-  return null;
+  return matches.length === 1 ? matches[0] : null;
 }
 
 /**

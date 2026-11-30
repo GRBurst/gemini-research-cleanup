@@ -84,6 +84,26 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: a span citation glued before the sentence dot (amendment 30)", () => {
+  const a = alignT("abcde2. x", "abc de. x");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => x.kind), ["span"]);
+  assert.deepEqual(a.sites.map((s) => s.n), ["2"]);
+});
+
+test("pair.align.refusals: a citation on a digit-bearing stem (a commit hash) refuses; the override is the escape hatch (amendment 30)", () => {
+  const a = alignT("a (commit 4be4cb4)9. b", "a (commit " + "`4be4cb4`" + "). b");
+  assert.ok(!a.ok);
+  // the override's already-cited form aligns
+  const b = alignT("a (commit 4be4cb4)9. b", "a (commit " + "`4be4cb4`" + ")[^9]. b");
+  assert.ok(b.ok, b.reason);
+});
+
+test("pair.align.refusals: a span token with two candidate digit runs and no match refuses (amendment 30)", () => {
+  const a = alignT("a1b2c x", "a b c x");
+  assert.ok(!a.ok);
+});
+
 test("pair.align.matches: a doc blockquote marker (numbered list as '> 1.') is reported and skipped (amendment 29)", () => {
   const a = alignT("> 1. First thing.\n> 2. Second thing.\n", "1. First thing.\n2. Second thing.\n");
   assert.ok(a.ok, a.reason);
