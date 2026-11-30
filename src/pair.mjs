@@ -131,6 +131,53 @@ export function tokenize(text) {
     // the run's source span: maximal non-whitespace chars
     let span = 1;
     while (k + span < clen && !isSpace(chars[k + span].ch)) span++;
+    // a span (image, cite group, math) glued to punctuation still starts a token of its own:
+    // "(![][image2])" is "(" + image + ")", "($x$)" is "(" + math + "). The run splits at the
+    // first such start; the main loop then tokenizes the span and the remaining run.
+    {
+      let p = k + 1;
+      let found = false;
+      while (p < k + span && !found) {
+        const cp = chars[p];
+        if (IMAGE_RE.test(text.slice(cp.off, cp.off + 30))) {
+          found = true;
+        } else if (cp.ch === "$") {
+          const nx = p + 1 < clen ? chars[p + 1].ch : "";
+          if (!isDigit(nx)) {
+            const disp = nx === "$";
+            for (let m = disp ? p + 2 : p + 1; m < (disp ? clen - 1 : clen); m++) {
+              if (chars[m].ch !== "$") continue;
+              const after = m + 1 < clen ? chars[m + 1].ch : "";
+              if (disp ? after === "$" : !isDigit(after)) {
+                found = true; // the math span starts at p and closes at m
+                break;
+              }
+            }
+          }
+        } else {
+          const buf = [];
+          for (let m = p; m < clen && m < p + 120; m++) buf.push(chars[m].ch);
+          if (CITE_RE.test(buf.join(""))) found = true;
+        }
+        if (!found) p++;
+      }
+      if (found && p > k && p < k + span) {
+        // emit the run prefix (same text rules as a run: * and ` are dropped)
+        const preText = [];
+        const preOffs = [];
+        for (let m = k; m < p; m++) {
+          const c = chars[m].ch;
+          if (c === "*" || c === "`") continue;
+          preText.push(c);
+          preOffs.push(chars[m].off);
+        }
+        if (preText.length) {
+          tokens.push({ type: "run", text: preText.join(""), start: preOffs[0], end: chars[p - 1].off + 1, line: line.no, offs: preOffs });
+        }
+        k = p;
+        continue;
+      }
+    }
     // a lone list marker (amendment 15): a whole token of one of * - +, before any * dropping
     if (span === 1 && (ch === "*" || ch === "-" || ch === "+")) {
       tokens.push({ type: "list", text: ch, start: off, end: off + 1, line: line.no, offs: [off] });

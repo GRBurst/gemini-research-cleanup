@@ -50,6 +50,34 @@ test("pair.tokenize.math: a $ before a digit is a run, not a math open; an unclo
   ]);
 });
 
+test("pair.tokenize.tokens: a span glued to punctuation splits the run (a parenthesized image and a parenthesized math span)", () => {
+  const a = tokenize("x (![][image2]) y\n").tokens;
+  assert.deepEqual(a.map((t) => [t.type, t.text]), [
+    ["run", "x"],
+    ["run", "("],
+    ["image", "![][image2]"],
+    ["run", ")"],
+    ["run", "y"],
+  ]);
+  // the token stream drops escapes (P1): the backslash of \\text is gone from the token text;
+  // the output is built from the transform (which keeps it), not from the tokens
+  const b = tokenize("x ($W_{\\text{m}}$) y\n").tokens;
+  assert.deepEqual(b.map((t) => [t.type, t.text]), [
+    ["run", "x"],
+    ["run", "("],
+    ["math", "$W_{text{m}}$"],
+    ["run", ")"],
+    ["run", "y"],
+  ]);
+});
+
+test("pair.align.matches: a parenthesized image against a parenthesized math span (the docx formula in parentheses)", () => {
+  const a = alignT("weights (![][image2]) were 1.0\n", "weights ($W_{\\text{model}}$) were 1.0\n");
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.formulas, [{ n: 2, docLine: 1 }]);
+  assert.deepEqual(a.sites, []);
+});
+
 test("pair.tokenize.tokens: image refs, runs, ** and backticks, cite groups, table rules, lines", () => {
   const src = [
     "See ![][image7] for it.",
