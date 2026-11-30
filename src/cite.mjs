@@ -15,8 +15,12 @@ const P_CLOSE = "\uE007";
 const mark = (n) => `${G_OPEN}${n}${G_CLOSE}`;
 const tagMark = (n) => `${T_OPEN}${n}${T_CLOSE}`;
 
-// digits are a citation when followed by at most one punctuation mark and then a space, | or the line end
-const END = String.raw`(?=[,.;:!?)\]]?(?: |\||$))`;
+// digits are a citation when followed by at most one mark of , . ; : ! ? ) ] or an em dash, and, when
+// that mark is a closing bracket, by one FURTHER such mark or an em dash (the second mark is optional:
+// the old single-bracket shape `word7) ` stays a site); then a space, | or the line end (amendment 38).
+// The anchor side is unchanged: `latency)4 ` is still a site. `]` is escaped in the classes: in this
+// V8 a `]` right after `[` is an empty class, not a member (`[])]` is rejected: Unmatched ')').
+const END = String.raw`(?=(?:[,.;:!?]|\u2014|[\)\]](?:[,.;:!?)\]]|\u2014)?)?(?: |\||$))`;
 // before the digits: a letter, ")", "%", "}" or a formula; a closing ** (or *) after a word character or punctuation (an
 // opening ** follows a space or "|"); a closing quote after a word character or punctuation (an opening one follows a space or "(")
 const GLUED_AFTER = String.raw`[A-Za-z)%}\uE001]|[A-Za-z0-9)%.,;:!?\]}"'\uE001]\*{1,3}|[A-Za-z0-9.,;:!?)%}\]]\\?"`;

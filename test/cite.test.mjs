@@ -174,3 +174,29 @@ test("cite.overrides: a key that matches nothing is a refusal naming it", () => 
   assert.equal(r.code, "stale-override");
   assert.ok(r.message.includes("no such text"), r.message);
 });
+
+test("cite.word.two-mark: a closing bracket takes a second mark, and an em dash is a separator (amendment 38)", () => {
+  assert.equal(
+    cited("models3), cost12); claim7)— end dash7 — more\n"),
+    "models[^3]), cost[^12]); claim[^7])— end dash[^7] — more\n",
+  );
+  // the single-bracket shape stays a site (the old END accepted it; amendment 38 only adds):
+  assert.equal(cited("f7) g h8) end\n"), "f[^7]) g h[^8]) end\n");
+  // the em dash is a FIRST mark (new in amendment 38; `dash7 —` with the space was already a site):
+  assert.equal(cited("dash7— more\n"), "dash[^7]— more\n");
+});
+
+test("cite.word.two-mark-kept: a second mark after a non-bracket, or a mark after the em dash, is not a site", () => {
+  const keep = "a3,. c7—x d8),, stay\n";
+  assert.equal(cited(keep), keep);
+});
+
+test("cite.word.two-mark-tag: the tag style leaves the word site alone (amendment 38)", () => {
+  const keep = "models3), end \\[Preprint\\]1 x\n";
+  assert.equal(cited(keep, { citeStyle: "tag" }), "models3), end [Preprint][^1] x\n");
+});
+
+test("cite.auto.two-mark-count: the new word shape counts toward the auto detection (amendment 38)", () => {
+  const r = cleanDocument(rawDoc("w1 models3), a \\[Preprint\\]1 x \\[Preprint\\]2 y\n", { refs: titles(5) }));
+  assert.equal(r.report.cite.used, "word");
+});
