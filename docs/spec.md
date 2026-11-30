@@ -277,3 +277,6 @@ Found with the first content-plus-doc pair (2026-11-28):
 26. A doc image without a formula counterpart at the same place in the content (a chart the content export
     dropped) is reported as a `doc-only-image` artifact and skipped. If a 1-4 digit run is glued to such an image,
     the run is a citation with no anchor and the alignment refuses. (2026-11-30)
+27. Extends 16: a citation glued to a formula may carry a punctuation suffix inside the doc token (the doc's
+    `…$w_r = 0.027$1)` is `1` plus `)`). The suffix must equal the next content token exactly; the site sits at
+    the formula's end and the suffix token is consumed on both sides. (2026-11-30)
