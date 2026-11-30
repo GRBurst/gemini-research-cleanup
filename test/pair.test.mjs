@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tokenize, align, buildPairBody, undoPair, finalizePair, PAIR_OPEN, PAIR_CLOSE } from "../src/pair.mjs";
 import { cleanPair, cleanDocument } from "../src/clean.mjs";
+import { escapeDollars } from "../src/text.mjs";
 import { rawPair, rawDoc, cleanRefs, scratch, write, read, existsSync, join } from "./fixtures.mjs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
@@ -66,6 +67,46 @@ test("pair.tokenize.math: a $ before a / is currency (per-MTok rates), not a mat
   ]);
   const e = tokenize("| Base Input (\\$/MTok) | 5m Write | $$x$$ |\n"); // the doc escapes it: same stream (P1)
   assert.deepEqual(seq(e), seq(t));
+});
+
+test("pair.tokenize.math: a $ before a digit opens math only when closed and whitespace-free ($0$; not currency pairs) (amendment 21)", () => {
+  const a = tokenize("(or $0$ when 0 output tokens are billed)");
+  assert.deepEqual(seq(a), ["run:(or", "math:$0$", "run:when", "run:0", "run:output", "run:tokens", "run:are", "run:billed)"]);
+  const b = tokenize("between $5 and $10 total");
+  assert.deepEqual(seq(b), ["run:between", "run:$5", "run:and", "run:$10", "run:total"]);
+  const c = tokenize("cost $4 and $W$ each");
+  assert.deepEqual(seq(c), ["run:cost", "run:$4", "run:and", "math:$W$", "run:each"]);
+});
+
+test("pair.escape-dollars: currency is escaped, but a one-token numeric math span's opener is not (amendment 23)", () => {
+  assert.equal(escapeDollars("costs $5.99."), "costs \\$5.99.");
+  assert.equal(escapeDollars("(or $0$ when 0 output)"), "(or $0$ when 0 output)");
+  assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
+});
+
+test("pair.tokenize.math: a corrupted doc span ($ before {) opens math; an escaped lone * contributes no token (amendment 24)", () => {
+  const t = tokenize("then a ${K}^{=}0$\\*: the rest");
+  assert.deepEqual(seq(t), ["run:then", "run:a", "math:${K}^{=}0$", "run::", "run:the", "run:rest"]);
+});
+
+test("pair.align.matches: a corrupted doc span pairs with the content's clean span (math, math) (amendment 24)", () => {
+  const a = alignT("then ${K}^{=}0$\\*: the rest", "then $K^* = 0$: the rest");
+  assert.ok(a.ok, a.reason);
+});
+
+test("pair.cleanPair: a doc formula image against the content's numeric math span ($0$) (amendment 23)", () => {
+  const doc = "# **T**\n\nCost (or ![][image1] when 0 output) is low.\n\n[image1]: <data:image/png;base64,AAA=>\n\n#### **Works cited**\n\n> 1. A ref, [http://e1.invalid](http://e1.invalid)\n";
+  const content = "# T\n\nCost (or $0$ when 0 output) is low.\n";
+  const r = cleanPair(doc, content);
+  assert.ok(r.ok, r.message);
+  assert.ok(r.output.includes("(or $0$ when 0 output)"), r.output);
+});
+
+test("pair.tokenize.math: a lone unit $ and an escaped $ never open a span (Miss ($) and (\\$)) (amendment 22)", () => {
+  const a = tokenize("Miss ($) see $x$ warm");
+  assert.deepEqual(seq(a), ["run:Miss", "run:($)", "run:see", "math:$x$", "run:warm"]);
+  const b = tokenize("Miss (\\$) see $x$ warm");
+  assert.deepEqual(seq(b), seq(a));
 });
 
 test("pair.tokenize.tokens: a span glued to punctuation splits the run (a parenthesized image and a parenthesized math span)", () => {

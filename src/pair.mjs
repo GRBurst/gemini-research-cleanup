@@ -17,6 +17,7 @@ const IMAGE_RE = /^!\[\]\[image(\d+)\]/;
 const CITE_RE = /^\[cite: ?(\d{1,3}(?:, ?\d{1,3})*) ?\]/;
 const isSpace = (c) => c === " " || c === "\t" || c === "\n";
 const isDigit = (c) => c >= "0" && c <= "9";
+const isLetter = (c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z");
 
 /**
  * Tokenize one export (EOL-normalized). Escapes, `**` and backticks are removed
@@ -27,11 +28,12 @@ const isDigit = (c) => c >= "0" && c <= "9";
  */
 export function tokenize(text) {
   const n = text.length;
-  // the walk's chars: an escape pair contributes the escaped char at its own offset
+  // the walk's chars: an escape pair contributes the escaped char at its own offset, flagged escaped
+  // (an escaped $ is currency in the doc export and never opens a math span; amendment 22)
   const chars = [];
   for (let i = 0; i < n; i++) {
     if (text[i] === "\\" && i + 1 < n) {
-      chars.push({ ch: text[i + 1], off: i + 1 });
+      chars.push({ ch: text[i + 1], off: i + 1, esc: true });
       i++;
     } else chars.push({ ch: text[i], off: i });
   }
@@ -60,7 +62,7 @@ export function tokenize(text) {
   const clen = chars.length;
   let k = 0;
   while (k < clen) {
-    const { ch, off } = chars[k];
+    const { ch, off, esc } = chars[k];
     if (isSpace(ch)) {
       k++;
       continue;
@@ -95,18 +97,22 @@ export function tokenize(text) {
       k += L;
       continue;
     }
-    // a math span: a $ not before a digit or a / (currency: $4.00, $/MTok; amendment 20), paired with the
-    // next such $ (inline) or the next $$ (display); the span may hold lines (display) and keeps its inner
-    // whitespace: one token
-    if (ch === "$") {
+    // a math span: an unescaped $ opens only before a $ (display), a letter, a digit, or a {
+    // (the docx's corrupted spans, as in ${K}^{=}0$, amendment 24a); a $ before a digit opens only
+    // when the span it closes holds no whitespace (a one-token number as math, as in $0$); an escaped
+    // $ (the doc's currency) or a $ before any other character (the lone unit in ($), the rate in
+    // $/MTok) is a run (amendments 20-22). The close is the next $ not before a digit (inline) or the
+    // next $$ (display); the span may hold lines (display) and keeps its inner whitespace: one token
+    if (ch === "$" && !esc) {
       const next = k + 1 < clen ? chars[k + 1].ch : "";
-      if (!isDigit(next) && next !== "/") {
+      if (next === "$" || next === "{" || isLetter(next) || isDigit(next)) {
         const display = next === "$";
         let close = -1;
         for (let m = display ? k + 2 : k + 1; m < (display ? clen - 1 : clen); m++) {
           if (chars[m].ch !== "$") continue;
           const after = m + 1 < clen ? chars[m + 1].ch : "";
           if (display ? after === "$" : !isDigit(after)) {
+            if (isDigit(next) && chars.slice(k + 1, display ? m + 1 : m).some(({ ch }) => isSpace(ch))) continue;
             close = display ? m + 1 : m;
             break;
           }
@@ -142,14 +148,16 @@ export function tokenize(text) {
         const cp = chars[p];
         if (IMAGE_RE.test(text.slice(cp.off, cp.off + 30))) {
           found = true;
-        } else if (cp.ch === "$") {
+        } else if (cp.ch === "$" && !cp.esc) {
           const nx = p + 1 < clen ? chars[p + 1].ch : "";
-          if (!isDigit(nx) && nx !== "/") {
+          if (nx === "$" || nx === "{" || isLetter(nx) || isDigit(nx)) {
             const disp = nx === "$";
             for (let m = disp ? p + 2 : p + 1; m < (disp ? clen - 1 : clen); m++) {
               if (chars[m].ch !== "$") continue;
               const after = m + 1 < clen ? chars[m + 1].ch : "";
               if (disp ? after === "$" : !isDigit(after)) {
+                // the digit-open rule of the main loop (amendments 20-21)
+                if (isDigit(nx) && chars.slice(p + 1, disp ? m + 1 : m).some(({ ch }) => isSpace(ch))) continue;
                 found = true; // the math span starts at p and closes at m
                 break;
               }
@@ -179,8 +187,10 @@ export function tokenize(text) {
         continue;
       }
     }
-    // a lone list marker (amendment 15): a whole token of one of * - +, before any * dropping
-    if (span === 1 && (ch === "*" || ch === "-" || ch === "+")) {
+    // a lone list marker (amendment 15): a whole token of one of * - +, before any * dropping.
+    // an escaped * (the docx's \*, a star pushed outside a corrupted span) is not a list marker
+    // and contributes no token (amendment 24b): it falls to the run, whose text drops the star
+    if (span === 1 && !esc && (ch === "*" || ch === "-" || ch === "+")) {
       tokens.push({ type: "list", text: ch, start: off, end: off + 1, line: line.no, offs: [off] });
       k++;
       continue;
