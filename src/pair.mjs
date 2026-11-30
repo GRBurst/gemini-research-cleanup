@@ -285,7 +285,7 @@ function trySpan(D, content, j) {
  *   inserts: {ids: number[], group: string, afterIndex: number, docLine: number, docStart: number,
  *   docToken: string, stemLen?: number}[],
  *   formulas: {n: number, docLine: number}[],
- *   artifacts: {kind: "list-marker"|"span", line: number, text: string}[] }
+ *   artifacts: {kind: "list-marker"|"span"|"doc-only-image", line: number, text: string}[] }
  * | { ok: false, code: "alignment", reason: string, docIndex: number, contentIndex: number,
  *   docLine: number, contentLine: number }}
  */
@@ -329,6 +329,20 @@ export function align(doc, content) {
       }
       if (j === 0) return refuse("a cite group with no preceding token", i, 0);
       inserts.push({ ids: D.ids, group: D.text, afterIndex: j - 1, docLine: D.line, docStart: D.start, docToken: D.text });
+      i++;
+      continue;
+    }
+    if (D.type === "image" && C.type !== "math") {
+      // a doc-only image (amendment 26): a chart the content export dropped. A glued 1-4 digit run
+      // would be a citation with no anchor (refuse); otherwise report and skip.
+      const nxt = i + 1 < doc.length ? doc[i + 1] : null;
+      if (nxt && nxt.type === "run" && /^\d{1,4}(\D|$)/.test(nxt.text)) {
+        return {
+          ok: false,
+          reason: `alignment failed: doc line ${D.line}: ${D.text} has no counterpart in the content and a glued digit run ("${nxt.text}") that would be a citation with no anchor; fix: add the missing formula (or the cited sentence) to the content file`,
+        };
+      }
+      artifacts.push({ kind: "doc-only-image", line: D.line, text: D.text });
       i++;
       continue;
     }

@@ -84,6 +84,18 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: a doc image without a content formula counterpart is reported and skipped (amendment 26)", () => {
+  const a = alignT("a\n![][image3]  \nTwo more.", "a\nTwo more.");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => `${x.kind}:${x.text}`), ["doc-only-image:![][image3]"]);
+});
+
+test("pair.align.refusals: a doc-only image with a glued citation run refuses (amendment 26)", () => {
+  const a = alignT("a ![][image3]5 Two", "a Two");
+  assert.ok(!a.ok);
+  assert.match(a.reason, /image3/);
+});
+
 test("pair.align.matches: an escaped marker (doc \\+) matches the content's bare list token (amendment 25)", () => {
   const a = alignT("a **Parent \\+ 1 active child** b", "a **Parent + 1 active child** b");
   assert.ok(a.ok, a.reason);
@@ -348,9 +360,10 @@ test("pair.align.refusals: an extra doc or content token (a section present in o
   assert.equal(b.contentIndex, 1);
 });
 
-test("pair.align.refusals: type mismatches refuse (run vs math, image vs run, run vs a content cite, list vs run)", () => {
+test("pair.align.refusals: type mismatches refuse (run vs math, an image skip that does not re-align, run vs a content cite, list vs run)", () => {
   assert.equal(alignT("x $y$ z\n", "x w z\n").reason, "different token");
-  assert.equal(alignT("![][image1] x\n", "x x\n").reason, "different token");
+  // a doc-only image is skipped (amendment 26); it refuses when the skip does not re-align the walk
+  assert.equal(alignT("![][image1] x\n", "y x\n").reason, "different token");
   assert.equal(alignT("x y\n", "x [cite: 1]\n").reason, "different token");
   assert.equal(alignT("*\n", "first\n").reason, "different token");
 });
