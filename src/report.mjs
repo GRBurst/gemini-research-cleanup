@@ -28,7 +28,8 @@ export function formatReport(file, r) {
   lines.push(`  overrides: ${r.overrides.length}`);
   for (const o of r.overrides) lines.push(`    ${JSON.stringify(o.from)} -> ${JSON.stringify(o.to)} (${plural(o.matches, "match", "matches")})`);
   lines.push(`  remaining glued digits: ${r.glued.length}`);
-  for (const g of r.glued.slice(0, GLUED_SHOWN)) lines.push(`    line ${g.line}: ${g.context}  ⟨${g.token}⟩`);
+  for (const g of r.glued.slice(0, GLUED_SHOWN))
+    lines.push(`    line ${g.line}: ${g.context}  ⟨${g.token}⟩${g.splits ? ` (splits: ${g.splits.join(", ")})` : ""}`);
   if (r.glued.length > GLUED_SHOWN) lines.push(`    ... and ${r.glued.length - GLUED_SHOWN} more (all in --report)`);
   lines.push(`  lint: ${r.lint.length}`);
   for (const l of r.lint) lines.push(`    line ${l.line}: ${l.kind}: ${l.text}`);

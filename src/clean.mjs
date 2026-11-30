@@ -88,7 +88,7 @@ export function cleanDocument(raw, opts = {}) {
     converted: withContext(converted),
     ambiguous: withContext(ambiguous),
     overrides: overrides.map(([from, to], i) => ({ from, to, matches: matches[i] })),
-    glued: gluedSites(head).map((g) => ({ ...g, token: formulas(g.token), context: formulas(g.context) })),
+    glued: gluedSites(head, split.refs === null ? 0 : split.refs.length).map((g) => ({ ...g, token: formulas(g.token), context: formulas(g.context) })),
     lint: [],
     prose: { ok: true },
   };
@@ -183,7 +183,7 @@ export function cleanPair(docRaw, contentRaw, { overrides = {} } = {}) {
     artifacts: al.artifacts,
     ambiguous: [],
     overrides: overrideEntries.map(([from, to], i) => ({ from, to, matches: matches[i] })),
-    glued: gluedSites(head),
+    glued: gluedSites(head, nrefs),
     lint: lintText(output),
     prose: { ok: true },
   };

@@ -153,3 +153,64 @@ test("cli.cite.context: a formula at the cut of a converted citation's context i
   const [c] = JSON.parse(read(rep))[0].converted;
   assert.ok(c.context.startsWith(`$x$${"y".repeat(16)} models3`), JSON.stringify(c.context));
 });
+
+test("glued.decimal-long: four or more fraction digits are listed wherever they sit, with their in-range splits (amendment 40)", () => {
+  const sites = gluedSites("p = 0.53324 ok and score 0.3331 end", 30);
+  assert.deepEqual(
+    sites.map((s) => [s.token, s.splits]),
+    [
+      ["0.53324", ["0.5332+4", "0.533+24"]],
+      ["0.3331", ["0.333+1"]],
+    ],
+  );
+  assert.deepEqual(gluedSites("p = 0.53324 ok", 2), [], "no in-range split, not listed");
+});
+
+test("glued.decimal-boundary: three fraction digits stay the plain word-decimal shape; four are the split shape (amendment 40)", () => {
+  const sites = gluedSites("alpha 1.000 beta and gamma 0.1234 delta", 30);
+  assert.deepEqual(
+    sites.map((s) => [s.token, s.splits ?? null]),
+    [
+      ["1.000", null],
+      ["0.1234", ["0.123+4"]],
+    ],
+  );
+});
+
+test("glued.label-int: a label integer is listed at three digits or when longer than every sibling, with its splits (amendment 40)", () => {
+  const sites = gluedSites("See Table 1 and Table 2, then Table 91. Section 330 too, Eq. 5 and Fig. 1234 end.", 30);
+  assert.deepEqual(
+    sites.map((s) => [s.token, s.splits]),
+    [
+      ["Table 91", ["Table 9+1"]],
+      ["Section 330", ["Section 3+30"]],
+      ["Fig. 1234", ["Fig. 123+4"]],
+    ],
+  );
+});
+
+test("glued.label-int-kept: case, the dot and the word boundary decide the label; siblings decide the two-digit case (amendment 40)", () => {
+  assert.deepEqual(gluedSites("table 91 and myTable 91 and Eq 5 ok", 30), []);
+  assert.deepEqual(
+    gluedSites("Table 345 and Table 12 ok", 30).map((s) => [s.token, s.splits]),
+    [["Table 345", ["Table 34+5"]]],
+  );
+});
+
+test("cli.glued.splits: the new shapes reach the terminal and the JSON with their splits (amendment 40)", () => {
+  const d = scratch();
+  const f = write(d, "r.md", rawDoc("intro\nSee Table 91 and 0.53324 end\n", { refs: Array.from({ length: 20 }, (_, i) => `R${i}`) }));
+  const rep = join(d, "r.json");
+  const r = runCli(["apply", f, "-o", join(d, "o.md"), "--report", rep]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes("  remaining glued digits: 2"), r.stdout);
+  assert.ok(r.stdout.includes("    line 2: intro See   ⟨Table 91⟩ (splits: Table 9+1)"), r.stdout);
+  assert.ok(r.stdout.includes("    line 2: intro See Table 91 and   ⟨0.53324⟩ (splits: 0.5332+4)"), r.stdout);
+  assert.deepEqual(
+    JSON.parse(read(rep))[0].glued.map((g) => [g.token, g.splits]),
+    [
+      ["Table 91", ["Table 9+1"]],
+      ["0.53324", ["0.5332+4"]],
+    ],
+  );
+});
