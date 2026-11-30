@@ -272,3 +272,5 @@ Found with the first content-plus-doc pair (2026-11-28):
     with its clean content counterpart. (b) A lone escaped `*` (the docx pipeline's `\*`, a star the export pushed
     outside a corrupted span) is not a list token and contributes no token; in the content export the same star
     sits inside the formula. (2026-11-30)
+25. An escaped list character in one export (the doc's `\+` in a table cell, tokenized as a run) matches the
+    other export's bare list token; it is reported as a list-marker artifact. (2026-11-30)
