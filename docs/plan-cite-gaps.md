@@ -32,7 +32,7 @@ sentence the wave changes, and closes the plan.
 
 | choice | rationale | alternative rejected and why |
 | --- | --- | --- |
-| T1's END: the second mark after a bracket is OPTIONAL, and the classes escape `]` (`[)\]]`, `[,.;:!?)]\]]`) | the old single-bracket shape `word7) ` must stay a site (monotonicity, P1); in this V8 a `]` right after `[` is an empty class, not a member, so the bracket class must be `[)\]]` — verified by the 21-shape matrix (`.scratch-end-probe4.mjs`) | the planner's first draft (`[)\](?:…)` with a required second mark) — a malformed class, and it would silently drop every old `word7) ` site |
+| T1's END: the second mark after a bracket is OPTIONAL, and the classes escape `]` (`[)\]]`, `[,.;:!?)]\]]`) | the old single-bracket shape `word7) ` must stay a site (monotonicity, P1); in this V8 a `]` right after `[` is an empty class, not a member, so the bracket class must be `[)\]]` — verified by the 22-shape matrix (`.scratch-end-probe4.mjs`) | the planner's first draft (`[)\](?:…)` with a required second mark) — a malformed class, and it would silently drop every old `word7) ` site |
 | T2 listing lands in the `ambiguous` bucket (kind `long-run`), like the decimal case | the brief: "same listing treatment as the decimal case"; the decimal case is `r.ambiguous` with `splits`; the terminal line and the JSON field then need no new format | a new bucket or a `glued` entry — a third report shape for one that already exists |
 | T3 listing lands in the `glued` bucket, entries gain an optional `splits` key | the spec and the brief: "the remaining-glued listing gains two shapes"; `gluedSites` is that listing | the `ambiguous` bucket — the spec's wording; the `glued` bucket is the one the user reads for "what the rules left alone" |
 | T3 glued terminal line: ` (splits: a, b)` appended after `⟨token⟩` | the smallest extension of the pinned line `    line N: ctx  ⟨token⟩`; mirrors the ambiguous wording `(splits: …)` | a new section or a different layout — a third format for one concept |
@@ -93,7 +93,7 @@ listed (the `cite.name-like-short` deepEqual).
 | spec scenario | executed by |
 | --- | --- |
 | 38: `models3),`, `cost12);`, `claim7)—` are sites | T1 `cite.word.two-mark` |
-| 38: the em dash counts as a separator (`dash7 —`) | T1 `cite.word.two-mark` |
+| 38: the em dash is a first mark (`dash7— ` is a site; `dash7 —` already was) | T1 `cite.word.two-mark` |
 | 38: a second mark only after a closing bracket (`a3,.` stays) | T1 `cite.word.two-mark-kept` |
 | 38: a mark after an em dash is not a site (`c7—x`, `d8),,` stay) | T1 `cite.word.two-mark-kept` |
 | 38: the digits-before-`)` shape is unchanged (`latency)4 `) | pre-existing `cite.word` (preserved) |
@@ -131,8 +131,9 @@ listed (the `cite.name-like-short` deepEqual).
   `\d{4}\.\d{4,5}v\d+`; the exclusion applies identically to the conversion, the auto-detection count and
   the T2 listing (one helper, three call sites); the remaining-glued listing is unchanged by the guard
   (the token `01234v1` pin).
-- **P5 (T5)**: the name-like set extends the old one by exactly the conversions with `1 ≤ |prefix| ≤ 2`;
-  the empty prefix never lists (`cite.name-like-short-anchor`).
+- **P5 (T5)**: the name-like set contains every conversion the old rule made (monotone); the added
+  members are exactly the 1–2-letter-word sites not already listed; the empty prefix never lists
+  (`cite.name-like-short-anchor`).
 
 ## Planted violations
 
@@ -182,7 +183,7 @@ red was actually observed.
 // the old single-bracket shape `word7) ` stays a site); then a space, | or the line end (amendment 38).
 // The anchor side is unchanged: `latency)4 ` is still a site. `]` is escaped in the classes: in this
 // V8 a `]` right after `[` is an empty class, not a member (`[])]` is rejected: Unmatched ')').
-const END = String.raw`(?=(?:[,.;:!?]|\u2014|[)\]](?:[,.;:!?)\]]|\u2014)?)(?: |\||$))`;
+const END = String.raw`(?=(?:[,.;:!?]|\u2014|[)\]](?:[,.;:!?)\]]|\u2014)?)?(?: |\||$))`;
 ```
 
 Accepts: `word7` + space/pipe/EOL (as before); `word7,` + space/pipe/EOL (as before, every single mark);
@@ -190,7 +191,7 @@ Accepts: `word7` + space/pipe/EOL (as before); `word7,` + space/pipe/EOL (as bef
 optional); `word7)` or `word7]` + one more of `, . ; : ! ? ) ]` or `—` + space/pipe/EOL (NEW — includes
 `word7))` and `word7])`); `word7` + `—` + space/pipe/EOL (NEW). Rejects: `word3,.` (a second mark after
 a non-bracket), `word7—)` (a bracket after the em dash), `word7),,` (three marks), `word7—x` (no
-separator after the em dash). Verified by the 21-shape matrix in `.scratch-end-probe4.mjs` (old vs new
+separator after the em dash). Verified by the 22-shape matrix in `.scratch-end-probe4.mjs` (old vs new
 END: zero regressions, all new shapes accepted, all stays stay).
 
 ### T2 — the long-run listing (`src/cite.mjs`, inserted directly after the `wordSites` line)
@@ -368,8 +369,8 @@ commit. Check command for every task: `node --test test/*.test.mjs` (all green b
 suite starts this wave at 232 passing). The nix checks run at merge (T6's acceptance), not per task.
 Existing tests are preserved; NO pre-existing test changes in this wave — the new shapes appear in no
 existing fixture, and `gluedSites`'s second parameter is optional (the one-argument calls in
-`test/lint.test.mjs` stay byte-identical). Order: T0→T6. T1→T5 all touch `test/cite.test.mjs`
-(append-only) and `src/cite.mjs` (T1/T2/T4/T5) or `src/glued.mjs` (T3) — the order keeps each diff
+`test/lint.test.mjs` stay byte-identical). Order: T0→T6. T1→T5 touch `test/cite.test.mjs`
+(append-only; T3 additionally `test/lint.test.mjs`) and `src/cite.mjs` (T1/T2/T4/T5) or `src/glued.mjs` (T3) — the order keeps each diff
 small and each commit independently green.
 
 ### T0 — name the `hm` check in the check lists (status: todo)
@@ -395,8 +396,8 @@ small and each commit independently green.
 
 ### T1 — the `word` rule: a second mark after a closing bracket, the em dash as separator (status: todo)
 
-- **goal**: amendment 38 — the ONLY conversion change of the wave. `models3),`, `cost12);`, `claim7)—`
-  and `dash7 —` become sites; `a3,.` (second mark after a non-bracket), `c7—x` (a mark after the em dash)
+- **goal**: amendment 38 — the ONLY conversion change of the wave. `models3),`, `cost12);`, `claim7)—` and `dash7— `
+  (the em dash as first mark) become sites; `dash7 —` with the space was already a site; `a3,.` (second mark after a non-bracket), `c7—x` (a mark after the em dash)
   and `d8),,` (three marks) stay; `latency)4 ` is unchanged; the tag style is unchanged; the new shape
   counts toward the auto detection.
 - **files**: `src/cite.mjs` (the `END` line), `test/cite.test.mjs` (+4 tests).
@@ -410,6 +411,8 @@ small and each commit independently green.
     );
     // the single-bracket shape stays a site (the old END accepted it; amendment 38 only adds):
     assert.equal(cited("f7) g h8) end\n"), "f[^7]) g h[^8]) end\n");
+    // the em dash is a FIRST mark (new in amendment 38; `dash7 —` with the space was already a site):
+    assert.equal(cited("dash7— more\n"), "dash[^7]— more\n");
     ```
 
   - `cite.word.two-mark-kept: a second mark after a non-bracket, or a mark after the em dash, is not a site`:
@@ -436,7 +439,8 @@ small and each commit independently green.
     (word sites: `w1` + `models3),` = 2; tag sites: 2 — the tie goes to `word`; without the count the
     detection would pick `tag`.)
   - **expected RED**: `node --test test/cite.test.mjs` → `cite.word.two-mark` fails, actual
-    `"models3), cost12); claim7)— end dash7 — more\n"` (nothing converted) vs the expected line above;
+    `"models3), cost12); claim7)— end dash[^7] — more\n"` (only `dash7` converts — the space is the
+    separator; `models3),`, `cost12);`, `claim7)—` and the tight `dash7—` do not) vs the expected line above;
     `cite.auto.two-mark-count` fails, `used` is `"tag"` where `"word"` is expected. The two kept-pins
     PASS before the fix (they pin the rejections).
 - **GREEN**: replace `END` per the snippet.
@@ -518,9 +522,11 @@ small and each commit independently green.
 
     (the terminal line ends with a space — the context's trailing space; the JSON object gains no new
     top-level key: `long-run` rides in the existing `ambiguous` array, exactly like `decimal`.)
-  - **expected RED**: `node --test test/cite.test.mjs` → the three object tests fail with the filter
-    `[]` where entries are expected; `cite.long-run-report` fails on both the missing terminal line and
-    the empty JSON filter. The output pins PASS before the fix (nothing converts).
+  - **expected RED**: `node --test test/cite.test.mjs` → `cite.long-run` and `cite.long-run-boundary`
+    fail with the filter `[]` where entries are expected; `cite.long-run-report` fails on both the
+    missing terminal line and the empty JSON filter; `cite.long-run-kept` PASSES in RED (its
+    `deepEqual(filter, [])` holds before the loop exists). The output pins PASS before the fix
+    (nothing converts).
 - **GREEN**: insert the loop per the snippet (T2's two-argument guard; T4 widens it).
 - **CLEAN**: suite green; planted-violation sweep (no loop; the `!inRange` trigger) per the table.
 - **acceptance**: `node --test test/*.test.mjs`.
@@ -613,15 +619,16 @@ small and each commit independently green.
     (the terminal lines end right after the `)` of the splits group; three spaces sit between the
     context and `⟨` — the context's own trailing space plus the pinned two; the body's output is
     unchanged: nothing in it converts.)
-  - **expected RED**: `node --test test/lint.test.mjs` → `glued.decimal-long` fails (the sites are `[]`
-    where two are expected), `glued.label-int` fails (`[]` where three are expected), `cli.glued.splits`
+  - **expected RED**: `node --test test/lint.test.mjs` → `glued.decimal-long` fails (the sites are one
+    plain entry, `["0.3331"]`, where two split entries are expected), `glued.label-int` fails (`[]`
+    where three are expected), `cli.glued.splits`
     fails (the glued section holds no such lines). `glued.decimal-boundary` fails on the second entry
     (`0.1234` is listed plain under today's regex, without splits); `glued.label-int-kept`'s first
     assert passes (today lists nothing).
 - **GREEN**: per the snippets — the two new regexes, the narrowed `DECIMAL`, the second `gluedSites`
   parameter with the two-pass label scan, the report line, the two call sites.
 - **CLEAN**: suite green; planted-violation sweep (empty splits; the sibling scan dropped; the old
-  `DECIMAL` left wide) per the table; the five pre-existing `glued.*` pins (one-argument calls) stay
+  `DECIMAL` left wide) per the table; the pre-existing `glued.*` pins (the four one-argument pure ones and the `cli.glued.*` ones) stay
   byte-identical and green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: remaining-glued listing — four-plus fraction decimals and label integers with their splits (amendment 40)`
