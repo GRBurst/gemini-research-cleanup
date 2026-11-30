@@ -253,3 +253,18 @@ test("cite.long-run-report: the terminal line and the JSON field (amendment 39)"
     ],
   );
 });
+
+test("cite.arxiv: an arXiv id with a version is never a citation site, built in (amendment 41)", () => {
+  const keep = "see arXiv:2501.01234v1, and arXiv:2501.12345v2 ok\n";
+  assert.equal(cited(keep), keep); // no keep entries given
+  const r = report("intro\nsee arXiv:2501.01234v1, done\n");
+  // the first entry is T3's DECIMAL_LONG listing of the id's own fraction (amendment 40, "wherever it sits");
+  // the pin asserts the id is listed unconverted, like Qwen3
+  assert.deepEqual(r.report.glued.map((g) => g.token), ["2501.0123", "01234v1"]);
+});
+
+test("cite.arxiv-styles: the tag style is untouched; the id is not a word site for the auto count (amendment 41)", () => {
+  assert.equal(cited("arXiv:2501.01234v1, x\n", { citeStyle: "tag" }), "arXiv:2501.01234v1, x\n");
+  const r = cleanDocument(rawDoc("arXiv:2501.01234v1, a \\[Preprint\\]1 x\n", { refs: titles(5) }));
+  assert.equal(r.report.cite.used, "tag");
+});

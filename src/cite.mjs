@@ -31,6 +31,11 @@ const BUILTIN_TAGS = new Set(["peer-reviewed", "preprint", "vendor or practition
 const DECIMAL_RE = /(?<=[A-Za-z][\w-]* )(\d+)\.(\d{2,3})(?=[,.;:)]?(?: |\||$))/gm;
 const CITE_TAG_RE = /( ?)\\?\[cite: ?(\d{1,3}(?:, ?\d{1,3})*)\\?\]/g;
 
+// an arXiv id with a version, \d{4}.\d{4,5}v\d+ (amendment 41): the site's digits end the id.
+// Substring match — the id may sit after `arXiv:`, a URL or nothing.
+const ARXIV_ID = /\d{4}\.\d{4,5}v\d+$/;
+const isArxivSite = (s, offset, digits) => ARXIV_ID.test(s.slice(Math.max(0, offset - 14), offset + digits.length));
+
 // spans the pass must never look into: code fences, inline code, URLs
 const PROTECTED = [/^```[\s\S]*?^```[ \t]*$/gm, /`[^`\n]+`/g, /https?:\/\/[^\s<>()\]]+/g];
 
@@ -107,14 +112,14 @@ export function citeBody(text, ctx) {
 
   /** The run of letters and digits that ends in the glued digits, as a whole token. */
   const wordOf = (offset, digits, s) => /[A-Za-z0-9]*$/.exec(s.slice(Math.max(0, offset - 40), offset))[0] + digits;
-  const wordSites = [...out.matchAll(WORD_RE)].filter((m) => inRange(m[1]) && !keep.has(wordOf(m.index, m[1], out))).length;
+  const wordSites = [...out.matchAll(WORD_RE)].filter((m) => inRange(m[1]) && !keep.has(wordOf(m.index, m[1], out)) && !isArxivSite(out, m.index, m[1])).length;
 
   // amendment 39: a word run read whole over the number of references is listed with its in-range splits
-  // (the last one to three digits as the citation), never converted; a kept word is not a site at all,
-  // so it is not listed. (T4 adds the arXiv disjunct to the guard.)
+  // (the last one to three digits as the citation), never converted; a kept word or an arXiv id is not a
+  // site at all, so it is not listed.
   for (const m of out.matchAll(WORD_RE)) {
     const digits = m[1];
-    if (Number(digits) <= nrefs || keep.has(wordOf(m.index, digits, out))) continue;
+    if (Number(digits) <= nrefs || keep.has(wordOf(m.index, digits, out)) || isArxivSite(out, m.index, digits)) continue;
     const token = wordOf(m.index, digits, out);
     const splits = [];
     for (let j = 1; j <= Math.min(3, digits.length - 1); j++) {
@@ -135,7 +140,7 @@ export function citeBody(text, ctx) {
   });
   if (used === "word") {
     out = out.replace(WORD_RE, (m, digits, offset, s) => {
-      if (!inRange(digits) || keep.has(wordOf(offset, digits, s))) return m;
+      if (!inRange(digits) || keep.has(wordOf(offset, digits, s)) || isArxivSite(s, offset, digits)) return m;
       record("word", digits, offset, s);
       const prefix = /[A-Za-z0-9]*$/.exec(s.slice(Math.max(0, offset - 40), offset))[0];
       if (/^[A-Z]/.test(prefix) || /\d/.test(prefix)) {
