@@ -106,7 +106,8 @@ The tool never guesses.
 - Names with digits (`Qwen3`, `SHA256`, `INT8`) are kept by a built-in list; extend it with `--keep <token>` or a
   `gdr-clean.json` next to the files: `{"keep": ["Llama3"]}` — or the global one at
   `$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/…` when unset), which also takes `citeStyle`.
-  A capitalised word that was converted is listed in the report as `name-like`, so a `--keep` can undo it.
+  A word that was converted is listed in the report as `name-like` when it is capitalised, already holds
+  digits, or is one or two letters long (`v2`, `x4`, `k8`), so a `--keep` can undo it.
 - A decimal that may have swallowed a citation (`Apache 2.014` is `Apache 2.0` + `[^14]`) is never split by the tool:
   the report lists it with the candidate splits. To apply one, write `<stem>.overrides.json` (next to the input, or in
   `--work-dir`), literal text to replacement, applied to the body and to the `[^n]:` lines:

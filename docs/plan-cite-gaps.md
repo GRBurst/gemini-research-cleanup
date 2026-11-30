@@ -143,18 +143,18 @@ red was actually observed.
 
 | behaviour | violation planted | must FAIL as | box |
 | --- | --- | --- | --- |
-| T0: the check lists name `hm` | (the RED is the planted state) run the grep before editing | exit 1, no output | ☐ |
-| T1: the second mark after a closing bracket | the old `END` (no second mark, no em dash) | `cite.word.two-mark`: `models3),` stays unconverted | ☐ |
-| T1: a second mark only after a bracket | an `END` that allows the second mark after ANY first mark | `cite.word.two-mark-kept`: `a3,.` gets converted | ☐ |
-| T1: the new shape counts for auto | drop the new shape from the count (keep it in the replacement) | `cite.auto.two-mark-count`: `used` is `tag` where `word` must stand | ☐ |
-| T2: the long-run listing | no T2 loop at all (the RED state) | `cite.long-run`: the filter is `[]` where three entries are expected | ☐ |
-| T2: the trigger | `!inRange(digits)` instead of `Number(digits) > nrefs` | `cite.long-run-boundary`: `c0`/`d01` get listed | ☐ |
-| T3: the 4+ fraction shape | the `DECIMAL_LONG` hit with `splits` forced to `[]` | `glued.decimal-long`: `0.53324` absent from the listing | ☐ |
-| T3: the label sibling scan | drop the sibling comparison (list only `len ≥ 3`) | `glued.label-int`: `Table 91` (two digits) absent | ☐ |
-| T3: the old decimal narrows | leave the old `DECIMAL` at `\d{2,4}` (no `(?!\d)`, no 2–3 narrowing) | `glued.decimal-boundary`: `0.1234` listed plain instead of with splits | ☐ |
-| T4: the arXiv guard | the guard in the count and the T2 loop but NOT the replacement | `cite.arxiv`: the output holds `v[^1]` | ☐ |
-| T4: the guard in the count | the guard in the replacement but NOT the auto count | `cite.arxiv-styles`: `used` is `word` where `tag` must stand | ☐ |
-| T5: the short-word trigger | the old condition (capitalised or digit-holding only) | `cite.name-like-short`: the filter is `[]` where `v2`/`x4` are expected | ☐ |
+| T0: the check lists name `hm` | (the RED is the planted state) run the grep before editing | exit 1, no output | ☑ |
+| T1: the second mark after a closing bracket | the old `END` (no second mark, no em dash) | `cite.word.two-mark`: `models3),` stays unconverted | ☑ |
+| T1: a second mark only after a bracket | an `END` that allows the second mark after ANY first mark | `cite.word.two-mark-kept`: `a3,.` gets converted | ☑ |
+| T1: the new shape counts for auto | drop the new shape from the count (keep it in the replacement) | `cite.auto.two-mark-count`: `used` is `tag` where `word` must stand | ☑ |
+| T2: the long-run listing | no T2 loop at all (the RED state) | `cite.long-run`: the filter is `[]` where three entries are expected | ☑ |
+| T2: the trigger | `!inRange(digits)` instead of `Number(digits) > nrefs` | `cite.long-run-boundary`: `c0`/`d01` get listed | ☑ |
+| T3: the 4+ fraction shape | the `DECIMAL_LONG` hit with `splits` forced to `[]` | `glued.decimal-long`: `0.53324` absent from the listing | ☑ |
+| T3: the label sibling scan | drop the sibling comparison (list only `len ≥ 3`) | `glued.label-int`: `Table 91` (two digits) absent | ☑ |
+| T3: the old decimal narrows | leave the old `DECIMAL` at `\d{2,4}` (no `(?!\d)`, no 2–3 narrowing) | `glued.decimal-boundary`: `0.1234` listed plain instead of with splits | ☑ |
+| T4: the arXiv guard | the guard in the count and the T2 loop but NOT the replacement | `cite.arxiv`: the output holds `v[^1]` | ☑ |
+| T4: the guard in the count | the guard in the replacement but NOT the auto count | `cite.arxiv-styles`: `used` is `word` where `tag` must stand | ☑ |
+| T5: the short-word trigger | the old condition (capitalised or digit-holding only) | `cite.name-like-short`: the filter is `[]` where `v2`/`x4` are expected | ☑ |
 
 ## Coverage gap
 
@@ -373,7 +373,7 @@ existing fixture, and `gluedSites`'s second parameter is optional (the one-argum
 (append-only; T3 additionally `test/lint.test.mjs`) and `src/cite.mjs` (T1/T2/T4/T5) or `src/glued.mjs` (T3) — the order keeps each diff
 small and each commit independently green.
 
-### T0 — name the `hm` check in the check lists (status: todo)
+### T0 — name the `hm` check in the check lists (status: done)
 
 - **goal**: the check lists in `AGENTS.md` and the README name all five checks — `unit`, `leak`,
   `leak-selftest`, `format`, `hm` (the flake has had `hm` since the hm-ci-flags wave). Scope note: the
@@ -394,7 +394,7 @@ small and each commit independently green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: name the hm check in the checks lists (AGENTS.md, README)`
 
-### T1 — the `word` rule: a second mark after a closing bracket, the em dash as separator (status: todo)
+### T1 — the `word` rule: a second mark after a closing bracket, the em dash as separator (status: done)
 
 - **goal**: amendment 38 — the ONLY conversion change of the wave. `models3),`, `cost12);`, `claim7)—` and `dash7— `
   (the em dash as first mark) become sites; `dash7 —` with the space was already a site; `a3,.` (second mark after a non-bracket), `c7—x` (a mark after the em dash)
@@ -449,7 +449,7 @@ small and each commit independently green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: word rule — a second mark after a closing bracket and the em dash as separator (amendment 38)`
 
-### T2 — out-of-range word runs: listed with their in-range splits, never converted (status: todo)
+### T2 — out-of-range word runs: listed with their in-range splits, never converted (status: done)
 
 - **goal**: amendment 39 — a word run read whole over the number of references is listed in the report
   (the `ambiguous` bucket, kind `long-run`) with its line, the run as token and the candidate splits in
@@ -532,7 +532,7 @@ small and each commit independently green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: out-of-range word runs are listed with their in-range splits, never converted (amendment 39)`
 
-### T3 — the remaining-glued listing: long decimals and label integers with splits (status: todo)
+### T3 — the remaining-glued listing: long decimals and label integers with splits (status: done)
 
 - **goal**: amendment 40 — the remaining-glued listing (`glued`) gains two shapes, listed with their
   candidate splits in range and never converted: (a) a decimal with four or more fraction digits wherever
@@ -633,7 +633,7 @@ small and each commit independently green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: remaining-glued listing — four-plus fraction decimals and label integers with their splits (amendment 40)`
 
-### T4 — arXiv ids with a version are never citation sites, built in (status: todo)
+### T4 — arXiv ids with a version are never citation sites, built in (status: done)
 
 - **goal**: amendment 41 — a site whose digits end a `\d{4}.\d{4,5}v\d+` id is never converted, in any
   style that applies the word rule, and never counted by the auto detection; no keep entry is needed;
@@ -670,7 +670,7 @@ small and each commit independently green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: arXiv ids with a version are never citation sites, built in (amendment 41)`
 
-### T5 — one- and two-letter words are listed as name-like (status: todo)
+### T5 — one- and two-letter words are listed as name-like (status: done)
 
 - **goal**: amendment 42 — a conversion whose word (the alnum run before the digits) is one or two
   letters long is listed as `name-like` with its line and context, so a `--keep` can undo it
@@ -717,7 +717,7 @@ small and each commit independently green.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `cite-gaps: one- and two-letter words are listed as name-like (amendment 42)`
 
-### T6 — version 0.4.0, the README name-like line, plan close-out (status: todo)
+### T6 — version 0.4.0, the README name-like line, plan close-out (status: done)
 
 - **goal**: the version bumps 0.3.0 → 0.4.0 (a user-visible conversion and listing change landed); the
   one README sentence the wave changes (the name-like bullet) is updated per the judgment in the

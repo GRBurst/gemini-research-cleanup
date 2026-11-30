@@ -39,3 +39,7 @@ test("readme.development: says CI runs the same checks as AGENTS.md", () => {
   assert.ok(/GitHub Actions/i.test(readme), readme);
   assert.ok(readme.includes("AGENTS.md"), readme);
 });
+
+test("readme.name-like: the name-like rule names capitalised, digit-holding and one- or two-letter words", () => {
+  for (const part of ["name-like", "capitalised", "one or two letters"]) assert.ok(readme.includes(part), part);
+});
