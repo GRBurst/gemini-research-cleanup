@@ -1,5 +1,5 @@
 // `gdr-clean apply`: read, clean, write.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { normalizeEol, slugify } from "./text.mjs";
 import { parseArgs } from "./args.mjs";
@@ -66,34 +66,54 @@ export async function apply(argv, io) {
   const reports = [];
   for (const f of files) {
     const path = resolve(io.cwd, f);
-    // pair mode (spec §Two exports): an explicit --text, or automatically when the input ends
-    // .docx.md and the file with the same name minus .docx sits next to it
+    // pair mode (spec §Two exports): an explicit --text, or automatically by complement search
+    // (amendment 36, symmetric): X.docx.md -> X.md, or X.md -> X.docx.md — a regular file next to
+    // the input. Roles by name: the one without .docx is the content export. The report's `file`
+    // is the doc export; the output target derives from the input as passed.
     let textGiven = opts.text ?? null;
-    if (!textGiven && basename(f).endsWith(".docx.md")) {
-      const neighbor = join(dirname(f), basename(f).slice(0, -8) + ".md");
-      if (existsSync(neighbor)) textGiven = neighbor;
+    let docName = f;
+    if (!textGiven) {
+      const base = basename(f);
+      let neighbor = null;
+      if (base.endsWith(".docx.md")) neighbor = join(dirname(f), base.slice(0, -8) + ".md");
+      else if (base.endsWith(".md")) neighbor = join(dirname(f), base.slice(0, -3) + ".docx.md");
+      if (neighbor) {
+        let isFile = false;
+        try {
+          isFile = statSync(neighbor).isFile();
+        } catch {
+          // missing: no complement
+        }
+        if (isFile) {
+          if (base.endsWith(".docx.md")) textGiven = neighbor; // input is the doc, neighbor the content
+          else {
+            docName = neighbor; // input is the content, neighbor the doc
+            textGiven = f;
+          }
+        }
+      }
     }
     if (textGiven) {
       if (opts.noRefs) {
         return usage(io, "--no-refs does not apply to a pair: the doc export's reference list is used");
       }
       // no config, no math.json; the overrides come from the doc stem
-      const stem = stemOf(f);
+      const stem = stemOf(docName);
       const workDir = workDirOf(f, io.cwd, opts.workDir);
       const overrides = loadJson(sidecarPath(workDir, stem, ".overrides.json"));
       if (!overrides.ok) return usage(io, overrides.message);
-      const docRaw = readFileSync(path, "utf8");
+      const docRaw = readFileSync(resolve(io.cwd, docName), "utf8");
       const contentRaw = readFileSync(resolve(io.cwd, textGiven), "utf8");
       const result = cleanPair(docRaw, contentRaw, { overrides: overrides.value });
       if (!result.ok) {
         io.stderr(`gdr-clean: ${f}: ${result.message}\n`);
-        reports.push({ file: f, refused: { code: result.code, message: result.message } });
+        reports.push({ file: docName, refused: { code: result.code, message: result.message } });
         status = 1;
         continue;
       }
       const target = targetOf(opts, f, path, io.cwd);
-      io.stdout(formatReport(f, { target, paired: textGiven, ...result.report }));
-      reports.push({ file: f, target, paired: textGiven, ...result.report });
+      io.stdout(formatReport(docName, { target, paired: textGiven, ...result.report }));
+      reports.push({ file: docName, target, paired: textGiven, ...result.report });
       if (opts.dryRun) {
         // the output body derives from the content export: that is the diff that proves footnotes only
         const diff = unifiedDiff(normalizeEol(contentRaw), result.output);

@@ -170,9 +170,9 @@ planted red once and seen fail. Boxes are ticked when the red was actually obser
 | default target (T2) | `targetOf`'s fallback returns the input path (in-place) | `cli.apply.default-target` — the input is overwritten / no `r.clean.md` | ☑ |
 | `.clean` insertion (T2) | append `.clean.md` instead of inserting before the last `.md` | `cli.apply.default-target-naming` — `notes.md.clean.md` instead of `notes.clean.md` | ☑ |
 | report names the targets (T2) | drop the `target` field from the report objects | `cli.apply.default-target` — no `target:` line in stdout | ☑ |
-| symmetric search (T3) | drop the `else if (base.endsWith(".md"))` branch (one-directional only) | `cli.pair.auto-content-side` — exit 1, the doc-only refusal naming `--no-refs` | ☐ |
-| regular-file guard (T3) | drop the `.isFile()` check (use `existsSync`) | `cli.pair.auto-dir-not-file` — `readFileSync` on a directory throws (EISDIR, non-zero exit) | ☐ |
-| `--text` wins over the complement (T3) | run the complement search even when `opts.text` is set | `cli.pair.auto-text-wins` — the report names the neighbor instead of `S.md` | ☐ |
+| symmetric search (T3) | drop the `else if (base.endsWith(".md"))` branch (one-directional only) | `cli.pair.auto-content-side` — exit 1, the doc-only refusal naming `--no-refs` | ☑ |
+| regular-file guard (T3) | drop the `.isFile()` check (use `existsSync`) | `cli.pair.auto-dir-not-file` — `readFileSync` on a directory throws (EISDIR, non-zero exit) | ☑ |
+| `--text` wins over the complement (T3) | run the complement search even when `opts.text` is set | `cli.pair.auto-text-wins` — the report names the neighbor instead of `S.md` | ☑ |
 | hm: enabled puts the package (T4) | remove the `home.packages = [ cfg.package ];` line | `nix build …hm` fails at eval with `hm: enabled puts the package on home.packages` | ☐ |
 | hm: settings gate (T4) | drop the `mkIf (cfg.settings != { })` (always write the file) | `nix build …hm` fails with `hm: empty settings write no config file` | ☐ |
 
@@ -722,7 +722,7 @@ but T5's README documents T1–T3 and its CI names the T4 check, so T5 stays las
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `hm-ci-flags: default output target <name>.clean.md next to the input (amendment 35)`
 
-### T3 — symmetric complement search (status: todo)
+### T3 — symmetric complement search (status: done)
 
 - **goal**: a single input `X.md` pairs with `X.docx.md` next to it (roles by name: the one without
   `.docx` is the content export), as well as the existing `X.docx.md` → `X.md` direction; the

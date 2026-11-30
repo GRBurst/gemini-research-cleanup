@@ -6,6 +6,7 @@ import { tokenize, align, buildPairBody, undoPair, finalizePair, PAIR_OPEN, PAIR
 import { cleanPair, cleanDocument } from "../src/clean.mjs";
 import { escapeDollars } from "../src/text.mjs";
 import { rawPair, rawDoc, cleanRefs, scratch, write, read, existsSync, join } from "./fixtures.mjs";
+import { mkdirSync } from "node:fs";
 
 const seq = (t) => t.tokens.map((x) => `${x.type}:${x.text}`);
 
@@ -953,6 +954,64 @@ test("cli.pair.auto: X.docx.md with its X.md next to it pairs automatically", ()
   assert.equal(r.status, 0, r.stderr);
   assert.equal(read(o), EXPECTED);
   assert.ok(r.stdout.includes(`paired with: ${c} (content export)`), r.stdout);
+});
+
+test("cli.pair.auto-content-side: a single X.md with its X.docx.md next to it pairs too (amendment 36)", () => {
+  const d = scratch();
+  const c = write(d, "R.md", PAIR.content);
+  const p = write(d, "R.docx.md", PAIR.doc);
+  const o = join(d, "o.md");
+  const beforeC = read(c);
+  const beforeP = read(p);
+  const r = runCli(["apply", c, "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(o), EXPECTED);
+  assert.ok(r.stdout.includes(`paired with: ${c} (content export)`), r.stdout);
+  assert.equal(read(c), beforeC, "both inputs are untouched");
+  assert.equal(read(p), beforeP);
+});
+
+test("cli.pair.auto-content-side-report: the report's file is the doc export, paired the input", () => {
+  const d = scratch();
+  const c = write(d, "R.md", PAIR.content);
+  const p = write(d, "R.docx.md", PAIR.doc);
+  const rep = join(d, "r.json");
+  const r = runCli(["apply", c, "-o", join(d, "o.md"), "--report", rep]);
+  assert.equal(r.status, 0, r.stderr);
+  const reports = JSON.parse(read(rep));
+  assert.equal(reports[0].file, p);
+  assert.equal(reports[0].paired, c);
+});
+
+test("cli.pair.auto-dir-not-file: a directory named X.docx.md next to X.md is not a complement", () => {
+  const d = scratch();
+  const c = write(d, "R.md", rawDoc("# **T**\n\nA claim.\n"));
+  mkdirSync(join(d, "R.docx.md"));
+  const o = join(d, "o.md");
+  const r = runCli(["apply", c, "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(!r.stdout.includes("paired with"), r.stdout);
+  assert.equal(read(o), `# T\n\nA claim.\n\n${cleanRefs(["Alpha"])}`);
+});
+
+test("cli.pair.auto-no-complement-content: without a complement a content export still refuses without --no-refs", () => {
+  const d = scratch();
+  const c = write(d, "C.md", PAIR.content);
+  const r = runCli(["apply", c, "-o", join(d, "o.md")]);
+  assert.equal(r.status, 1, r.stderr);
+  assert.ok(r.stderr.includes("--no-refs"), r.stderr);
+});
+
+test("cli.pair.auto-text-wins: --text wins over the complement search", () => {
+  const d = scratch();
+  const c = write(d, "R.md", PAIR.content);
+  const p = write(d, "R.docx.md", PAIR.doc);
+  const s = write(d, "S.md", PAIR.content);
+  const o = join(d, "o.md");
+  const r = runCli(["apply", p, "--text", s, "-o", o]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(`paired with: ${s} (content export)`), r.stdout);
+  assert.ok(!r.stdout.includes(`paired with: ${c} (content export)`), r.stdout);
 });
 
 test("cli.pair.auto-no-refs: --no-refs with an automatic pair is a usage error (amendment 17)", () => {
