@@ -84,6 +84,18 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: a citation glued to a formula with a punctuation suffix (amendment 27)", () => {
+  const a = alignT("a (![][image1]1) b", "a ($x$) b");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.sites.map((s) => `${s.n}/${s.stemLen}`), ["1/3"]); // stem is the whole math token
+  assert.deepEqual(a.formulas.map((f) => f.n), [1]);
+});
+
+test("pair.align.refusals: a formula citation whose suffix does not match refuses (amendment 27)", () => {
+  const a = alignT("a (![][image1]1) b", "a ($x$) c");
+  assert.ok(!a.ok);
+});
+
 test("pair.align.matches: a doc image without a content formula counterpart is reported and skipped (amendment 26)", () => {
   const a = alignT("a\n![][image3]  \nTwo more.", "a\nTwo more.");
   assert.ok(a.ok, a.reason);

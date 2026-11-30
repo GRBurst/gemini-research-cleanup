@@ -352,17 +352,26 @@ export function align(doc, content) {
       const mathIdx = j;
       i++;
       j++;
-      // a citation glued to a formula: a pure 1-4 digit run next in the doc is a site at the math token's end (amendment 16)
-      if (i < doc.length && doc[i].type === "run" && /^\d{1,4}$/.test(doc[i].text)) {
-        sites.push({
-          n: doc[i].text,
-          stemLen: C.text.length,
-          contentIndex: mathIdx,
-          docLine: doc[i].line,
-          docStart: doc[i].start,
-          docToken: doc[i].text,
-        });
-        i++;
+      // a citation glued to a formula: a 1-4 digit run next in the doc is a site at the math token's end
+      // (amendment 16); the run may carry a punctuation suffix inside the token (amendment 27), which
+      // must equal the next content token and is consumed on both sides
+      const nxt = i < doc.length ? doc[i] : null;
+      const m = nxt && nxt.type === "run" ? /^\d{1,4}(\D.*)?$/.exec(nxt.text) : null;
+      if (m) {
+        const digits = m[0].slice(0, /^\d+/.exec(m[0])[0].length);
+        const suffix = m[0].slice(digits.length);
+        if (!suffix || (j < content.length && content[j].type === "run" && content[j].text === suffix)) {
+          sites.push({
+            n: digits,
+            stemLen: C.text.length,
+            contentIndex: mathIdx,
+            docLine: nxt.line,
+            docStart: nxt.start,
+            docToken: nxt.text,
+          });
+          i++;
+          if (suffix) j++;
+        }
       }
       continue;
     }
