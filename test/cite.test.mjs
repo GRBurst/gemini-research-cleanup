@@ -269,6 +269,13 @@ test("cite.arxiv-styles: the tag style is untouched; the id is not a word site f
   assert.equal(r.report.cite.used, "tag");
 });
 
+test("cite.arxiv-long-run: an out-of-range version is not listed as a long run (amendment 41)", () => {
+  const r = report("intro\narXiv:2501.01234v21 end\n"); // 21 > the 20 references
+  assert.ok(r.output.includes("arXiv:2501.01234v21 end"), r.output);
+  assert.deepEqual(r.report.ambiguous.filter((a) => a.kind === "long-run"), []);
+});
+
+
 test("cite.name-like-short: a one- or two-letter word is converted and listed (amendment 42)", () => {
   const r = report("a\nCR-Bench-v2 and x4 end\n");
   assert.ok(r.output.includes("CR-Bench-v[^2] and x[^4] end"), r.output);
