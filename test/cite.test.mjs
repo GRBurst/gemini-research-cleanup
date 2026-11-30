@@ -268,3 +268,26 @@ test("cite.arxiv-styles: the tag style is untouched; the id is not a word site f
   const r = cleanDocument(rawDoc("arXiv:2501.01234v1, a \\[Preprint\\]1 x\n", { refs: titles(5) }));
   assert.equal(r.report.cite.used, "tag");
 });
+
+test("cite.name-like-short: a one- or two-letter word is converted and listed (amendment 42)", () => {
+  const r = report("a\nCR-Bench-v2 and x4 end\n");
+  assert.ok(r.output.includes("CR-Bench-v[^2] and x[^4] end"), r.output);
+  const names = r.report.ambiguous.filter((a) => a.kind === "name-like");
+  assert.deepEqual(
+    names.map((a) => [a.line, a.token]),
+    [
+      [2, "v2"],
+      [2, "x4"],
+    ],
+  );
+  assert.ok(names[0].context.includes("CR-Bench"), names[0].context);
+});
+
+test("cite.name-like-short-anchor: an empty word (the anchor was a bracket or a quote) is not listed (amendment 42)", () => {
+  const r = report('a\nv2 and cost)6 and q"9 ok\n');
+  assert.ok(r.output.includes('v[^2] and cost)[^6] and q"[^9] ok'), r.output);
+  assert.deepEqual(
+    r.report.ambiguous.filter((a) => a.kind === "name-like").map((a) => [a.line, a.token]),
+    [[2, "v2"]],
+  );
+});

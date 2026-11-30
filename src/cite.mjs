@@ -143,7 +143,9 @@ export function citeBody(text, ctx) {
       if (!inRange(digits) || keep.has(wordOf(offset, digits, s)) || isArxivSite(s, offset, digits)) return m;
       record("word", digits, offset, s);
       const prefix = /[A-Za-z0-9]*$/.exec(s.slice(Math.max(0, offset - 40), offset))[0];
-      if (/^[A-Z]/.test(prefix) || /\d/.test(prefix)) {
+      // a capitalised or digit-holding word, or a word of one or two letters (amendment 42): v2, x4, k8 are
+      // names far more often than citations. An empty prefix (the anchor was ), % or } or a quote) never lists.
+      if (prefix.length >= 1 && (prefix.length <= 2 || /^[A-Z]/.test(prefix) || /\d/.test(prefix))) {
         ambiguous.push({ kind: "name-like", line: lineOf(s, offset), token: prefix + digits, context: show(context(s, offset, digits.length)) });
       }
       return mark(digits);
