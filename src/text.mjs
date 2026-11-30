@@ -46,8 +46,19 @@ export const debold = (text) => text.replace(/^(#{1,6}) \*\*((?:(?!\*\*).)+)\*\*
 
 export const collapseBlanks = (text) => text.replace(/\n{3,}/g, "\n\n");
 
-/** `$5.99` would open math in a renderer: escape a `$` before a digit. */
-export const escapeDollars = (text) => text.replace(/(?<!\\)\$(?=\d)/g, "\\$");
+/** `$5.99` would open math in a renderer: escape a `$` before a digit, outside math. A whitespace-free
+ * numeric span (a `$<digit>…$` span holding no whitespace, as in `$0$`) is math and keeps its opener
+ * (amendment 23): it is masked, then restored. */
+export const escapeDollars = (text) => {
+  const spans = [];
+  const masked = text.replace(/(?<!\\)\$\d[^\s$]*\$(?!\d)/g, (m) => {
+    spans.push(m);
+    return `\u0000${spans.length - 1}\u0000`;
+  });
+  return masked
+    .replace(/(?<!\\)\$(?=\d)/g, "\\$")
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => spans[Number(i)]);
+};
 
 /** The non-citation transform of the doc-only pipeline (spec §Two exports, property P1). */
 export const nonCitationTransform = (t) => escapeDollars(collapseBlanks(debold(unescapeBody(t))));
