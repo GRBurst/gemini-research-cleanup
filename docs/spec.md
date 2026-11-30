@@ -292,3 +292,7 @@ Found with the first content-plus-doc pair (2026-11-28):
 31. A backslash followed by a newline is not an escape pair (a line-continuation backslash): it stays a lone
     backslash character. The content's raw continuation backslash then tokenizes like the doc's escaped `\\`, and
     a pair's token streams agree on continuation lines. (2026-11-30)
+32. The docx double-escapes characters that the content export escapes once: the doc's `\\.` (an escaped
+    backslash plus an escaped dot) is the content's `\\.` (an escaped dot). Two run tokens whose texts become equal
+    once backslashes are removed from one side match, and the doc side is reported as an `escape` artifact and
+    skipped. (2026-11-30)
