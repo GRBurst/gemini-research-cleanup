@@ -289,3 +289,6 @@ Found with the first content-plus-doc pair (2026-11-28):
     may drop the code backticks that keep the run away from the punctuation), not only at the end. Exactly one
     digit run may reproduce the content concatenation; if none or more than one does, the alignment refuses.
     (2026-11-30)
+31. A backslash followed by a newline is not an escape pair (a line-continuation backslash): it stays a lone
+    backslash character. The content's raw continuation backslash then tokenizes like the doc's escaped `\\`, and
+    a pair's token streams agree on continuation lines. (2026-11-30)
