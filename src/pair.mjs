@@ -95,11 +95,12 @@ export function tokenize(text) {
       k += L;
       continue;
     }
-    // a math span: a $ not before a digit, paired with the next such $ (inline) or the next $$ (display);
-    // the span may hold lines (display) and keeps its inner whitespace: one token
+    // a math span: a $ not before a digit or a / (currency: $4.00, $/MTok; amendment 20), paired with the
+    // next such $ (inline) or the next $$ (display); the span may hold lines (display) and keeps its inner
+    // whitespace: one token
     if (ch === "$") {
       const next = k + 1 < clen ? chars[k + 1].ch : "";
-      if (!isDigit(next)) {
+      if (!isDigit(next) && next !== "/") {
         const display = next === "$";
         let close = -1;
         for (let m = display ? k + 2 : k + 1; m < (display ? clen - 1 : clen); m++) {
@@ -143,7 +144,7 @@ export function tokenize(text) {
           found = true;
         } else if (cp.ch === "$") {
           const nx = p + 1 < clen ? chars[p + 1].ch : "";
-          if (!isDigit(nx)) {
+          if (!isDigit(nx) && nx !== "/") {
             const disp = nx === "$";
             for (let m = disp ? p + 2 : p + 1; m < (disp ? clen - 1 : clen); m++) {
               if (chars[m].ch !== "$") continue;

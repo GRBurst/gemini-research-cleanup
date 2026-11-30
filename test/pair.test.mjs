@@ -50,6 +50,24 @@ test("pair.tokenize.math: a $ before a digit is a run, not a math open; an unclo
   ]);
 });
 
+test("pair.tokenize.math: a $ before a / is currency (per-MTok rates), not a math open (amendment 20)", () => {
+  const t = tokenize("| Base Input ($/MTok) | 5m Write | $$x$$ |\n");
+  assert.deepEqual(seq(t), [
+    "run:|",
+    "run:Base",
+    "run:Input",
+    "run:($/MTok)",
+    "run:|",
+    "run:5m",
+    "run:Write",
+    "run:|",
+    "math:$$x$$",
+    "run:|",
+  ]);
+  const e = tokenize("| Base Input (\\$/MTok) | 5m Write | $$x$$ |\n"); // the doc escapes it: same stream (P1)
+  assert.deepEqual(seq(e), seq(t));
+});
+
 test("pair.tokenize.tokens: a span glued to punctuation splits the run (a parenthesized image and a parenthesized math span)", () => {
   const a = tokenize("x (![][image2]) y\n").tokens;
   assert.deepEqual(a.map((t) => [t.type, t.text]), [
