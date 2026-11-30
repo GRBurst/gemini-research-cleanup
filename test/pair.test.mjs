@@ -84,6 +84,12 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.align.matches: a doc blockquote marker (numbered list as '> 1.') is reported and skipped (amendment 29)", () => {
+  const a = alignT("> 1. First thing.\n> 2. Second thing.\n", "1. First thing.\n2. Second thing.\n");
+  assert.ok(a.ok, a.reason);
+  assert.deepEqual(a.artifacts.map((x) => x.kind), ["blockquote", "blockquote"]);
+});
+
 test("pair.tokenize.math: a $ before ( opens math when the span closes ($(t_k + 0.5, t_k + 5.0]$, amendment 28)", () => {
   const t = tokenize("into the window $(t_k + 0.5, t_k + 5.0]$ now");
   assert.deepEqual(seq(t), ["run:into", "run:the", "run:window", "math:$(t_k + 0.5, t_k + 5.0]$", "run:now"]);

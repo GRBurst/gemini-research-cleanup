@@ -285,7 +285,7 @@ function trySpan(D, content, j) {
  *   inserts: {ids: number[], group: string, afterIndex: number, docLine: number, docStart: number,
  *   docToken: string, stemLen?: number}[],
  *   formulas: {n: number, docLine: number}[],
- *   artifacts: {kind: "list-marker"|"span"|"doc-only-image", line: number, text: string}[] }
+ *   artifacts: {kind: "list-marker"|"span"|"doc-only-image"|"blockquote", line: number, text: string}[] }
  * | { ok: false, code: "alignment", reason: string, docIndex: number, contentIndex: number,
  *   docLine: number, contentLine: number }}
  */
@@ -402,6 +402,12 @@ export function align(doc, content) {
       artifacts.push({ kind: "list-marker", line: D.line, text: D.text });
       i++;
       j++;
+      continue;
+    }
+    if (D.type === "run" && D.text === ">" && !(C.type === "run" && C.text === ">")) {
+      // a lone doc > is a blockquote marker (the doc's numbered lists are wrapped, amendment 29)
+      artifacts.push({ kind: "blockquote", line: D.line, text: ">" });
+      i++;
       continue;
     }
     if (D.type === "run" && C.type === "run") {
