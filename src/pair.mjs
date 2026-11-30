@@ -192,26 +192,29 @@ function splitAlreadyCited(D, C) {
   return D === stem + m[1] + P && !/\d/.test(P);
 }
 
-// a doc token (minus its trailing 1-4 digit citation run, when present) equals the concatenation of
+// a doc token (minus a 1-4 digit citation run, when present) equals the concatenation of
 // >= 2 consecutive content tokens with all spaces removed (the docx export drops them; amendment 15)
 function trySpan(D, content, j) {
+  const tryMatch = (base, digits, suffix) => {
+    let acc = "";
+    for (let m = j; m < content.length; m++) {
+      acc += content[m].text.replace(/\s+/g, "");
+      if (acc.length > base.length) break; // each added token lengthens the concatenation: at most one match
+      if (acc === base && m - j + 1 >= 2) return { k: m - j + 1, last: m, digits, suffix };
+    }
+    return null;
+  };
+  // the no-citation form first: the doc token is exactly the concatenation. This must be tried before
+  // the run scan, which walks back over the whole tail and would otherwise mistake a digit run inside
+  // the text (the 200 of "$200/mo)") for a citation run.
+  const none = tryMatch(D, "", "");
+  if (none) return none;
   let a = D.length;
   while (a > 0 && !/\d/.test(D[a - 1])) a--;
   let b = a;
   while (b > 0 && /\d/.test(D[b - 1])) b--;
-  let base = D;
-  let digits = "";
-  let suffix = "";
   if (b < a && a - b <= 4) {
-    digits = D.slice(b, a);
-    suffix = D.slice(a);
-    base = D.slice(0, b) + suffix;
-  }
-  let acc = "";
-  for (let m = j; m < content.length; m++) {
-    acc += content[m].text.replace(/\s+/g, "");
-    if (acc.length > base.length) break; // each added token lengthens the concatenation: at most one match
-    if (acc === base && m - j + 1 >= 2) return { k: m - j + 1, last: m, digits, suffix };
+    return tryMatch(D.slice(0, b) + D.slice(a), D.slice(b, a), D.slice(a));
   }
   return null;
 }

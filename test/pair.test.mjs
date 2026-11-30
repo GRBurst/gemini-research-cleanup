@@ -152,6 +152,17 @@ test("pair.align.matches: a list marker matches any list marker and is reported 
   assert.deepEqual(a.sites.map((s) => [s.n, s.docLine]), [["2", 2]]);
 });
 
+test("pair.align.matches: a span with digits in its tail but no citation (the trailing-run scan must not steal them)", () => {
+  // the tail's "200" is part of the text ($200/mo), not a citation run
+  const a = alignT(
+    "Max ($100/mo,5×Pro),orUltra/legacyMax20x($200/mo) subscriptions33.\n",
+    "Max ($100/mo, 5× Pro), or Ultra / legacy Max 20x ($200/mo) subscriptions.\n",
+  );
+  assert.equal(a.ok, true);
+  assert.deepEqual(a.artifacts, [{ kind: "span", line: 1, text: "($100/mo,5×Pro),orUltra/legacyMax20x($200/mo)" }]);
+  assert.deepEqual(a.sites.map((s) => [s.n, s.stemLen, s.contentIndex]), [["33", 13, 11]]);
+});
+
 test("pair.align.matches: a doc token merging content tokens is a span (amendment 15)", () => {
   const a = alignT("a(bcdef)g2.\n", "a (bc def) g.\n");
   assert.equal(a.ok, true);
