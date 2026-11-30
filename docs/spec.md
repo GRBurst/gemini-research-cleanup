@@ -296,3 +296,7 @@ Found with the first content-plus-doc pair (2026-11-28):
     backslash plus an escaped dot) is the content's `\.` (an escaped dot). Two run tokens whose texts become equal
     once backslashes are removed from one side match, and the doc side is reported as an `escape` artifact and
     skipped. (2026-11-30)
+33. The docx escapes code operators that the content export keeps bare: a content list marker (`*`, `-`, `+`)
+    whose doc position is the escaped form of the same marker (the doc's `\*` contributes no token) is reported
+    as a `list-marker` artifact and skipped; a bare marker with a doc counterpart still matches or refuses as
+    before. (2026-11-30)
