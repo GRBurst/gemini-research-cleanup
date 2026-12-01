@@ -46,17 +46,21 @@ export const debold = (text) => text.replace(/^(#{1,6}) \*\*((?:(?!\*\*).)+)\*\*
 
 export const collapseBlanks = (text) => text.replace(/\n{3,}/g, "\n\n");
 
-/** `$5.99` would open math in a renderer: escape a `$` before a digit, outside math. A whitespace-free
- * numeric span (a `$<digit>…$` span holding no whitespace, as in `$0$`) is math and keeps its opener
- * (amendment 23): it is masked, then restored. */
+/** `$5.99` would open math in a renderer: escape a `$` before a digit (a bolded digit included) outside
+ * math. A whitespace-free numeric span is math and keeps its opener (amendment 23) ONLY when its closing
+ * `$` is not escaped and the span does not end in `-` or `–` — the left half of a currency range, as in
+ * `$300–$450`, or a mixed-escape line, as in `$300–\$**450**` (amendment 43): it is currency, not math.
+ * It is masked, then restored. */
 export const escapeDollars = (text) => {
   const spans = [];
-  const masked = text.replace(/(?<!\\)\$\d[^\s$]*\$(?!\d)/g, (m) => {
+  // two fixed-length lookbehinds on the CLOSER: a "last content char" class cannot express the dash rule
+  // for a single-digit span ($0$: the \d consumes the only content char, [^\s$]* stays empty)
+  const masked = text.replace(/(?<!\\)\$\d[^\s$]*(?<![–-])(?<!\\)\$(?!\d)/g, (m) => {
     spans.push(m);
     return `\u0000${spans.length - 1}\u0000`;
   });
   return masked
-    .replace(/(?<!\\)\$(?=\d)/g, "\\$")
+    .replace(/(?<!\\)\$(?=(\*\*)?\d)/g, "\\$") // a digit, or a BOLDED digit ($**450** — amendment 43)
     .replace(/\u0000(\d+)\u0000/g, (_, i) => spans[Number(i)]);
 };
 

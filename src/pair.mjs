@@ -113,7 +113,17 @@ export function tokenize(text) {
           if (chars[m].ch !== "$") continue;
           const after = m + 1 < clen ? chars[m + 1].ch : "";
           if (display ? after === "$" : !isDigit(after)) {
-            if (isDigit(next) && chars.slice(k + 1, display ? m + 1 : m).some(({ ch }) => isSpace(ch))) continue;
+            // skip the candidate close: the span holds whitespace, or the closer is escaped, or the
+            // span ends in - or – (the left half of a currency range, as in $300–$450, or the
+            // mixed-escape line $300–\$**450** — amendments 20–22, 43)
+            if (
+              isDigit(next) &&
+              (chars.slice(k + 1, display ? m + 1 : m).some(({ ch }) => isSpace(ch)) ||
+                chars[m].esc ||
+                chars[m - 1].ch === "-" ||
+                chars[m - 1].ch === "–")
+            )
+              continue;
             close = display ? m + 1 : m;
             break;
           }
@@ -157,8 +167,15 @@ export function tokenize(text) {
               if (chars[m].ch !== "$") continue;
               const after = m + 1 < clen ? chars[m + 1].ch : "";
               if (disp ? after === "$" : !isDigit(after)) {
-                // the digit-open rule of the main loop (amendments 20-21)
-                if (isDigit(nx) && chars.slice(p + 1, disp ? m + 1 : m).some(({ ch }) => isSpace(ch))) continue;
+                // the digit-open rule of the main loop (amendments 20-21, 43)
+                if (
+                  isDigit(nx) &&
+                  (chars.slice(p + 1, disp ? m + 1 : m).some(({ ch }) => isSpace(ch)) ||
+                    chars[m].esc ||
+                    chars[m - 1].ch === "-" ||
+                    chars[m - 1].ch === "–")
+                )
+                  continue;
                 found = true; // the math span starts at p and closes at m
                 break;
               }

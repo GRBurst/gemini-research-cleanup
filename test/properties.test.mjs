@@ -23,6 +23,7 @@ test("properties.tokens-invariant: the token stream survives the non-citation tr
     rawDoc("# **Title**\n\nA\\-B claim\\. It costs $5.99.\n\n\n\nSecond.\n"),
     rawDoc("# **Title**\n\nLine  \nnext\n", { eol: "\r\n", refs: ["One", "Two"] }),
     "# **Head**\n\n| a | b |\n| - | :-- |\n| x\\|y | $5.99 |\n\n- one\n+ two\n* three\n\na `b c` d\n",
+    rawDoc("# **Title**\n\nfee $300–\\$**450** x and $0$ end\n"),
   ];
   for (const raw of corpus) {
     const t = normalizeEol(raw);

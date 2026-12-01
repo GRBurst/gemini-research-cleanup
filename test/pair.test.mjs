@@ -85,6 +85,54 @@ test("pair.escape-dollars: currency is escaped, but a one-token numeric math spa
   assert.equal(escapeDollars("between $5 and $6 total"), "between \\$5 and \\$6 total");
 });
 
+test("pair.escape-dollars: a numeric span ending in a dash or closing with an escaped $ is currency, not math (amendment 43)", () => {
+  const shapes = [
+    ["fee $300–\\$**450** x", "fee \\$300–\\$**450** x"], // the mixed-escape line (the real bug)
+    ["price $300–$**450** x", "price \\$300–\\$**450** x"], // the fully unescaped range
+    ["range $300–$450 total", "range \\$300–\\$450 total"], // a plain en-dash range
+    ["range $10-$20 and $30$ math", "range \\$10-\\$20 and $30$ math"], // a hyphen range; the math stays
+    ["from $5 to $10 each", "from \\$5 to \\$10 each"],
+    ["cost $0$ when 0 output", "cost $0$ when 0 output"], // single-digit math (the lookbehind's edge)
+    ["rate $1{,}300$ flat", "rate $1{,}300$ flat"], // comma math
+    ["\\$8.00 each", "\\$8.00 each"], // already escaped
+  ];
+  for (const [input, expected] of shapes) {
+    assert.equal(escapeDollars(input), expected, input);
+    assert.equal(escapeDollars(escapeDollars(input)), expected, `idempotent (P2): ${input}`);
+  }
+});
+
+test("pair.tokenize: a digit-open span ending in a dash or closing with an escaped $ is a run (amendment 43)", () => {
+  assert.deepEqual(seq(tokenize("fee $300–\\$**450** x")), ["run:fee", "run:$300–$450", "run:x"]);
+  assert.deepEqual(seq(tokenize("price $300–$**450** x")), ["run:price", "run:$300–$450", "run:x"]);
+  assert.deepEqual(seq(tokenize("range $10-$20 and $30$ math")), [
+    "run:range", "run:$10-$20", "run:and", "math:$30$", "run:math",
+  ]);
+  assert.deepEqual(seq(tokenize("cost $0$ when 0 output")), ["run:cost", "math:$0$", "run:when", "run:0", "run:output"]);
+  assert.deepEqual(seq(tokenize("rate $1{,}300$ flat")), ["run:rate", "math:$1{,}300$", "run:flat"]);
+});
+
+test("pair.align.matches: a doc-escaped currency range advances against the content's mixed-escape range (amendment 43)", () => {
+  const a = alignT("fee \\$300–\\$**450** x\n", "fee $300–\\$**450** x\n");
+  assert.equal(a.ok, true, a.reason);
+  assert.deepEqual(a.sites, []);
+  assert.deepEqual(a.formulas, []);
+  assert.deepEqual(a.artifacts, []);
+});
+
+test("pair.clean.range: a pair with a currency range cleans to the escaped range (amendment 43)", () => {
+  const p = rawPair({
+    content: "# T\n\nthe fee is $300–$**450** (two to three hours) total.\n",
+    doc: "# **T**\n\nthe fee is $300–\\$**450** (two to three hours) total.\n",
+    refs: ["Alpha"],
+  });
+  const r = cleanPair(p.doc, p.content);
+  assert.ok(r.ok, r.message);
+  assert.equal(r.output, "# T\n\nthe fee is \\$300–\\$**450** (two to three hours) total.\n\n## Works cited\n\n[^1]: Alpha, <https://e1.invalid/p>\n");
+  assert.equal(r.report.noRefs, false);
+  assert.ok(r.report.prose.ok);
+});
+
 test("pair.align.matches: a doc run with stray escaped backslashes (the docx's double escape, \\\\.) matches the content's \\.(amendment 32)", () => {
   const BS = "\\";
   const a = alignT("a " + BS + BS + "." + BS + BS + "." + BS + BS + ".|new: b", "a ...|new: b");
