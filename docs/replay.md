@@ -1,38 +1,55 @@
-# Replay of the first eight reports (M5)
+# Replay of the sixteen reports
 
 The three seed scripts (`docs/seed/`) cleaned eight Deep Research exports by hand-tuned rules. The replay runs
-`gdr-clean` over the same raw exports and compares the result with the reports pi-task-router tracks. It is a manual
-acceptance test, not a flake check: the tool must not depend on that repository.
+`gdr-clean` over the sixteen raw exports the router tracks and compares each result with the tracked report. It is a
+manual acceptance test, not a flake check: the tool must not depend on that repository.
 
     scripts/seed-sidecars.mjs --out <router>/docs/research/cleanup --originals <router>/docs/research/originals
     scripts/replay.sh <router>
 
-`seed-sidecars.mjs` reads the formula tables and the hand-split fusions out of the seed scripts. `replay.sh` cleans
-every original that has a tracked report (batch 4 has none yet: listed, not replayed) with the sidecars in
-`docs/research/cleanup/` and the keep list in `docs/research/originals/gdr-clean.json`, writes only to `--out`, and
-shows a diff for every report that differs.
+`seed-sidecars.mjs` reads the formula tables and the hand-split fusions out of the seed scripts (batches 1-3); the
+batch-4 sidecars are maintained in the router's own `docs/research/cleanup/`. `replay.sh` cleans every original that
+has a tracked report (one batch-4 original, `local-llm-single-repo-architecture`, has none yet: listed, not
+replayed) with the sidecars in `docs/research/cleanup/` and the keep list in `docs/research/originals/gdr-clean.json`,
+writes only to `--out`, and shows a diff for every report that differs.
 
-Sidecars of this replay: pi-task-router, branch `research-cleanup`, commit e13ced4 (off a3bad40; `main` is untouched).
-Tool at that point: `ace949d`.
+Sidecars of this replay: pi-task-router, branch `main`, commit 6bde7d2. Tool at that point: `7b2433e`.
 
 ## Result
 
 | Report | Replay | What is left |
 |---|---|---|
+| `agentic-plan-and-code-sizing` | differs in 2 lines | D1, D2 |
+| `autonomous-code-review-economics` | identical | nothing |
 | `autonomous-merge-pipeline-size-limits` | identical | nothing |
+| `code-review-risk-classification` | differs in 29 lines | D5 |
 | `coding-agent-loop-harness-research` | differs in 2 lines | D4 |
-| `agentic-plan-and-code-sizing` | differs | D1, D2 (2 lines) |
-| `frontier-model-plan-review-protocol` | differs | D1, D2 (9 lines) |
-| `llm-routing-for-coding-agents` | differs | D1, D2 (12 lines) |
-| `local-model-coding-orchestration-research` | differs | D1, D2 (15 lines) |
-| `strong-model-oversight-for-agents` | differs | D1, D2 (17 lines) |
-| `two-tier-agent-planning-architecture` | differs | D1, D2, D3 (10 lines) |
+| `frontier-model-plan-review-protocol` | differs in 9 lines | D1, D2 |
+| `llm-code-review-economics` | identical | nothing |
+| `llm-code-review-structural-variants` | identical | nothing — its delta closed by this wave (below) |
+| `local-agent-harness-architecture` | identical | nothing |
+| `local-llm-agent-loops` | identical | nothing |
+| `local-llm-single-repo-architecture` | no tracked report | listed, not replayed |
+| `local-model-coding-orchestration-research` | differs in 15 lines | D1, D2 |
+| `qwen-multi-agent-benchmark` | refused | no reference list (the documented refusal below) |
+| `strong-model-oversight-for-agents` | differs in 17 lines | D1, D2 |
+| `two-tier-agent-planning-architecture` | differs in 10 lines | D1, D2, D3 |
 
-With the blank line after a heading and the backslashes taken out, every report equals its tracked version except
-D3. The per-citation comparison (every `[^n]` with 22 characters of left context, as multisets) agrees for all eight
-reports except D3, and the formulas (138 entries from the seed tables, one of them `text`) come out the same.
+Of the fourteen replayed reports, six are byte-identical; the eight that differ are exactly the D1-D5 deltas below,
+and dropping those lines leaves the tracked version (no hunk touches a formula). The tool's report over the
+fourteen: prose check ok, no dangling citation, no lint finding. The per-citation comparison (every `[^n]`, as
+multisets of citation number, and of 22 characters of left context) agrees for all of them except
+`two-tier-agent-planning-architecture` (D3: the replay carries the one citation the seed missed) and
+`code-review-risk-classification` (D5: the 50 positions hold no `[^n]` in the replayed text); in three further
+reports a D2 unescape falls inside the 22-character window (1, 7 and 8 citations; the numbers are equal).
 
-Report of the tool over the replay (all eight): prose check ok, no dangling citation, no lint finding.
+## This wave closed one delta
+
+`llm-code-review-structural-variants` differed by exactly one line: its export holds a mixed-escape currency range
+(the first `$` unescaped, the second escaped by a hand override in the sidecar), and before this wave the mask
+treated the range as a numeric math span, so the opener stayed unescaped: the replayed line read `$300–\$**450**`
+where the tracked one reads `\$300–\$**450**`. Amendment 43 (a numeric span whose closing `$` is escaped is
+currency, not math) closed it: the replayed line now escapes both dollars and the report is byte-identical.
 
 ## Deltas, explained
 
@@ -51,6 +68,21 @@ Report of the tool over the replay (all eight): prose check ok, no dangling cita
 - **D4. Batch 3 against the guards (loop report).** The tool keeps `\<` before a letter (`goto \<line> navigation`: unescaped
   it is an HTML tag and vanishes when rendered) and the three `\_` that are not between word characters
   (`(\_action_error_state)`). Batch 3 removed them.
+- **D5. Word-glued digits under the detected tag style (risk report).** The export's citations are claim tags with
+  the digit glued (`\[peer-reviewed\]2`), so the auto detection reports `tag`; under tag, a digit after a claim tag is
+  a citation, a digit glued to a plain word is not (that is the `word` style). Fifty positions in 29 lines are
+  word-glued (table cells such as `CodeRabbit4` and `Peer-reviewed2`, one prose line, `cited in12`): the
+  hand-cleaned tracked report converted all of them to `[^n]`; the tag-style replay leaves them glued. An explicit
+  `--cite-style word` converts those positions (and more), so no single auto-detected style reproduces the hand mix;
+  the difference is conversion coverage, not content.
+
+## The refusal
+
+`qwen-multi-agent-benchmark` is refused: its export carries no reference list
+(`no reference list (#### **Works cited**); rerun with --no-refs to clean the escapes and headings only`). Cleaning
+it would need a per-file `{"noRefs": true}` next to the originals (or a `--no-refs` in the replay); this repository
+never writes to the router checkout, so the refusal stands and the regeneration steps are recorded in the router's
+own TODO file.
 
 ## What the replay needed besides the seed tables (hand fixes)
 

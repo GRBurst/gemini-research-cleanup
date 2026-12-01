@@ -611,7 +611,7 @@ main` → HEAD `23e3f66`; re-run the suite (251 green) and start.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `range-norefs: noRefs in the configuration (amendment 44)`
 
-### T3 — the 16-report replay, `docs/replay.md` refreshed (status: open)
+### T3 — the 16-report replay, `docs/replay.md` refreshed (status: done)
 
 - **goal**: the replay reaches the expected post-fix state (6 identical, 8 differs, 1 untracked,
   1 refused — the structural-variants delta closed by T1, `qwen` still refused as documented);
