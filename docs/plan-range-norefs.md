@@ -156,9 +156,9 @@ pre-fix code — the implementor re-observes it with the test in place.)
 | T1: the mask (dash-ending and escaped-closer spans) | the old mask `/(?<!\\)\$\d[^\s$]*\$(?!\d)/g` | `pair.escape-dollars.range`: the mixed-escape shape unchanged, the unescaped range unchanged | ☒ |
 | T1: the bold-digit escape | the old second replace `/(?<!\\)\$(?=\d)/g` | `pair.escape-dollars.range`: the unescaped-range shape half-escaped (`price \$300–$**450** x`) | ☒ |
 | T1: the pair close-scan guard | the whitespace-only guard (no `esc`/dash skip) | `pair.tokenize.range`: `math:$300–$` + `run:450`; `pair.align.range`: refusal; `pair.clean.range`: `code: "alignment"` | ☒ |
-| T2: the `noRefs` schema | ignore the unknown `noRefs` key | `config.schema.noRefs`: the `deepEqual`s miss the key; the bad type comes back `ok: true` | ☐ |
-| T2: the precedence chain | `config.noRefs ?? opts.noRefs ?? …` (config beats the flag) | `cli.config.norefs-flag-wins`: exit 1 (refused) where 0 is expected | ☐ |
-| T2: the pair refusal | skip the config load in the pair branch | `cli.pair.config-no-refs`: exit 0 and `o.md` written where exit 2 is expected | ☐ |
+| T2: the `noRefs` schema | ignore the unknown `noRefs` key | `config.schema.noRefs`: the `deepEqual`s miss the key; the bad type comes back `ok: true` | ☒ |
+| T2: the precedence chain | `config.noRefs ?? opts.noRefs ?? …` (config beats the flag) | `cli.config.norefs-flag-wins`: exit 1 (refused) where 0 is expected | ☒ |
+| T2: the pair refusal | skip the config load in the pair branch | `cli.pair.config-no-refs`: exit 0 and `o.md` written where exit 2 is expected | ☒ |
 
 ## Coverage gap
 
@@ -576,7 +576,7 @@ main` → HEAD `23e3f66`; re-run the suite (251 green) and start.
 - **acceptance**: `node --test test/*.test.mjs`.
 - **commit**: `range-norefs: a currency range is not math (amendment 43)`
 
-### T2 — noRefs in the configuration (status: open)
+### T2 — noRefs in the configuration (status: done)
 
 - **goal**: amendment 44 — `parseConfig` accepts `noRefs` (boolean; wrong type = a usage error naming
   the file); `apply` resolves the effective noRefs as flag ⇒ per-file ⇒ global ⇒ `false` (the flag

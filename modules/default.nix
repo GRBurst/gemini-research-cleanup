@@ -22,8 +22,9 @@ in {
       description = ''
         Global configuration for the tool, written to
         ``$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json`` (or ``~/.config/gdr-clean/gdr-clean.json``
-        when unset). Schema: ``keep`` (a list of name tokens whose digits are never split) and
-        ``citeStyle`` (``auto``, ``word`` or ``tag``). The command line always wins.
+        when unset). Schema: ``keep`` (a list of name tokens whose digits are never split),
+        ``citeStyle`` (``auto``, ``word`` or ``tag``) and ``noRefs`` (a boolean that stands for
+        ``--no-refs``). The command line always wins.
       '';
     };
   };

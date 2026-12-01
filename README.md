@@ -39,8 +39,9 @@ The flake carries a Home Manager module that installs the tool and writes the gl
     };
 
 `settings` is the tool's global configuration (spec §Configuration): `keep`, a list of name
-tokens whose digits are never split, and `citeStyle` (`auto`, `word` or `tag`). The file is
-written only when `settings` is non-empty, and the command line always wins over it.
+tokens whose digits are never split, `citeStyle` (`auto`, `word` or `tag`) and `noRefs` (a
+boolean that stands for `--no-refs`). The file is written only when `settings` is non-empty,
+and the command line always wins over it.
 
 ## Workflow
 
@@ -105,7 +106,7 @@ The tool never guesses.
   are only citations when 1 ≤ n ≤ the number of references. `[cite: 5, 11]` is always converted.
 - Names with digits (`Qwen3`, `SHA256`, `INT8`) are kept by a built-in list; extend it with `--keep <token>` or a
   `gdr-clean.json` next to the files: `{"keep": ["Llama3"]}` — or the global one at
-  `$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/…` when unset), which also takes `citeStyle`.
+  `$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/…` when unset), which also takes `citeStyle` and `noRefs`.
   A word that was converted is listed in the report as `name-like` when it is capitalised, already holds
   digits, or is one or two letters long (`v2`, `x4`, `k8`), so a `--keep` can undo it.
 - A decimal that may have swallowed a citation (`Apache 2.014` is `Apache 2.0` + `[^14]`) is never split by the tool:

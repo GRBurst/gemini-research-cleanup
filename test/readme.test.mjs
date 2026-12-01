@@ -43,3 +43,7 @@ test("readme.development: says CI runs the same checks as AGENTS.md", () => {
 test("readme.name-like: the name-like rule names capitalised, digit-holding and one- or two-letter words", () => {
   for (const part of ["name-like", "capitalised", "one or two letters"]) assert.ok(readme.includes(part), part);
 });
+
+test("readme.norefs: the configuration schema names noRefs as the config form of --no-refs", () => {
+  for (const part of ["noRefs", "--no-refs"]) assert.ok(readme.includes(part), part);
+});

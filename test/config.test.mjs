@@ -21,8 +21,9 @@ test("config.schema.ok: valid keep + citeStyle; absent fields are keep [] and ci
     ok: true,
     keep: ["Llama3"],
     citeStyle: "tag",
+    noRefs: null,
   });
-  assert.deepEqual(parseConfig("/g/gdr-clean.json", {}), { ok: true, keep: [], citeStyle: null });
+  assert.deepEqual(parseConfig("/g/gdr-clean.json", {}), { ok: true, keep: [], citeStyle: null, noRefs: null });
 });
 
 test("config.schema.keep: keep must be a list of strings, the message prefixed by the path", () => {
@@ -39,5 +40,20 @@ test("config.schema.citeStyle: one of auto, word, tag; the message names citeSty
   const bad = parseConfig("/g/gdr-clean.json", { citeStyle: "bold" });
   assert.equal(bad.ok, false);
   assert.ok(bad.message.includes("citeStyle"), bad.message);
-  assert.deepEqual(parseConfig("/g/gdr-clean.json", { citeStyle: "tag" }), { ok: true, keep: [], citeStyle: "tag" });
+  assert.deepEqual(parseConfig("/g/gdr-clean.json", { citeStyle: "tag" }), {
+    ok: true,
+    keep: [],
+    citeStyle: "tag",
+    noRefs: null,
+  });
+});
+
+test("config.schema.noRefs: a boolean; absent is null; a wrong type is an error naming the file (amendment 44)", () => {
+  assert.deepEqual(parseConfig("/g/gdr-clean.json", { noRefs: true }), { ok: true, keep: [], citeStyle: null, noRefs: true });
+  assert.deepEqual(parseConfig("/g/gdr-clean.json", { noRefs: false }), { ok: true, keep: [], citeStyle: null, noRefs: false });
+  assert.deepEqual(parseConfig("/g/gdr-clean.json", {}), { ok: true, keep: [], citeStyle: null, noRefs: null });
+  const bad = parseConfig("/g/gdr-clean.json", { noRefs: "yes" });
+  assert.equal(bad.ok, false);
+  assert.ok(bad.message.startsWith("/g/gdr-clean.json:"), bad.message);
+  assert.ok(bad.message.endsWith('"noRefs" must be a boolean'), bad.message);
 });

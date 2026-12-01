@@ -1071,6 +1071,21 @@ test("cli.pair.auto-no-refs: --no-refs with an automatic pair is a usage error (
   assert.ok(r.stderr.includes("--no-refs does not apply to a pair"), r.stderr);
 });
 
+test("cli.pair.config-no-refs: a pair with a noRefs config is a usage error, auto and explicit (amendment 44)", () => {
+  const d = scratch();
+  const p = rawPair({ content: "# T\n\nA claim.\n", doc: "# **T**\n\nA claim.\n", refs: ["Alpha"] });
+  write(d, "R.md", p.content);
+  write(d, "R.docx.md", p.doc);
+  write(d, "gdr-clean.json", JSON.stringify({ noRefs: true }));
+  const auto = runCli(["apply", join(d, "R.docx.md"), "-o", join(d, "o.md")]);
+  assert.equal(auto.status, 2, auto.stderr);
+  assert.ok(auto.stderr.includes("--no-refs does not apply to a pair"), auto.stderr);
+  const explicit = runCli(["apply", "--text", join(d, "R.md"), join(d, "R.docx.md"), "-o", join(d, "o.md")]);
+  assert.equal(explicit.status, 2, explicit.stderr);
+  assert.ok(explicit.stderr.includes("--no-refs does not apply to a pair"), explicit.stderr);
+  assert.ok(!existsSync(join(d, "o.md")), "nothing written on a usage error");
+});
+
 test("cli.pair.dry-run: a pair dry-run diffs the content export against the output and writes nothing", () => {
   const d = scratch();
   const c = write(d, "C.md", PAIR.content);

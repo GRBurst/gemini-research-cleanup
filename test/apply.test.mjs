@@ -335,3 +335,53 @@ test("cli.apply.overrides: <stem>.overrides.json next to the input, or in --work
   assert.equal(stale.status, 1);
   assert.ok(stale.stderr.includes("gone"), stale.stderr);
 });
+
+// The configuration's noRefs (spec §Configuration, amendment 44): the flag stands where given; the
+// configuration decides per file, then globally, then false.
+test("cli.config.norefs-per-file: a gdr-clean.json with noRefs true next to the files cleans an export without a list (amendment 44)", () => {
+  const d = scratch();
+  write(d, "gdr-clean.json", JSON.stringify({ noRefs: true }));
+  const f = write(d, "r.md", "# T\n\nText\\.\n");
+  const out = join(d, "o.md");
+  const rep = join(d, "r.json");
+  const r = runCli(["apply", f, "-o", out, "--report", rep]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(out), "# T\n\nText.\n");
+  assert.ok(r.stdout.includes("no reference list (--no-refs): escapes and headings only"), r.stdout);
+  assert.equal(JSON.parse(read(rep))[0].noRefs, true);
+});
+
+test("cli.config.norefs-global: the global noRefs applies without a per-file value; a per-file value stands first (amendment 44)", () => {
+  const d = scratch();
+  const xdg = scratch();
+  write(xdg, "gdr-clean/gdr-clean.json", JSON.stringify({ noRefs: true }));
+  const f = write(d, "r.md", "# T\n\nText\\.\n");
+  const out = join(d, "o.md");
+  const r = withXdg(xdg, () => runCli(["apply", f, "-o", out]));
+  assert.equal(r.status, 0, r.stderr); // global true, no per-file value
+  assert.equal(read(out), "# T\n\nText.\n");
+  write(d, "gdr-clean.json", JSON.stringify({ noRefs: false }));
+  const r2 = withXdg(xdg, () => runCli(["apply", f, "-o", out]));
+  assert.equal(r2.status, 1, r2.stderr); // per-file false stands first: the list is still missing
+  assert.ok(r2.stderr.includes("--no-refs"), r2.stderr);
+});
+
+test("cli.config.norefs-flag-wins: --no-refs stands where given, over a per-file noRefs false (amendment 44)", () => {
+  const d = scratch();
+  write(d, "gdr-clean.json", JSON.stringify({ noRefs: false }));
+  const f = write(d, "r.md", "# T\n\nText\\.\n");
+  const out = join(d, "o.md");
+  const r = runCli(["apply", f, "-o", out, "--no-refs"]);
+  assert.equal(r.status, 0, r.stderr); // the flag given ⇒ no-refs on, the config decides only when the flag is absent
+  assert.equal(read(out), "# T\n\nText.\n");
+});
+
+test("cli.config.norefs-bad-type: a non-boolean noRefs is a usage error naming the file (amendment 44)", () => {
+  const d = scratch();
+  write(d, "gdr-clean.json", JSON.stringify({ noRefs: "yes" }));
+  const f = write(d, "r.md", "# T\n\nText\\.\n");
+  const r = runCli(["apply", f, "-o", join(d, "o.md")]);
+  assert.equal(r.status, 2, r.stderr);
+  assert.ok(r.stderr.includes("gdr-clean.json"), r.stderr);
+  assert.ok(r.stderr.includes('"noRefs" must be a boolean'), r.stderr);
+});

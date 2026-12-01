@@ -94,10 +94,13 @@ export async function apply(argv, io) {
       }
     }
     if (textGiven) {
-      if (opts.noRefs) {
+      // no math.json; the per-file config is read for noRefs only (amendment 44) — keep and
+      // citeStyle keep having no effect in a pair (the content text decides what a digit is)
+      const config = loadPerFileConfig(dirname(path));
+      if (!config.ok) return usage(io, config.message);
+      if (opts.noRefs ?? config.noRefs ?? global.noRefs ?? false) {
         return usage(io, "--no-refs does not apply to a pair: the doc export's reference list is used");
       }
-      // no config, no math.json; the overrides come from the doc stem
       const stem = stemOf(docName);
       const workDir = workDirOf(f, io.cwd, opts.workDir);
       const overrides = loadJson(sidecarPath(workDir, stem, ".overrides.json"));
@@ -135,7 +138,7 @@ export async function apply(argv, io) {
     if (!math.ok) return usage(io, math.message);
     const raw = readFileSync(path, "utf8");
     const result = cleanDocument(raw, {
-      noRefs: opts.noRefs,
+      noRefs: opts.noRefs ?? config.noRefs ?? global.noRefs ?? false,
       citeStyle: opts.citeStyle ?? config.citeStyle ?? global.citeStyle ?? "auto",
       keep: [...global.keep, ...config.keep, ...(opts.keep ?? [])],
       overrides: overrides.value,

@@ -1,6 +1,6 @@
 // gdr-clean.json: the per-file configuration (next to the files) and the global configuration
 // ($XDG_CONFIG_HOME/gdr-clean/gdr-clean.json, or ~/.config/… when unset). Same schema for both:
-// {"keep": string[], "citeStyle": "auto"|"word"|"tag"} (spec §Configuration).
+// {"keep": string[], "citeStyle": "auto"|"word"|"tag", "noRefs": boolean} (spec §Configuration).
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -24,7 +24,7 @@ export function globalConfigPath(env = process.env) {
  * Validate one configuration document (already-parsed JSON).
  * @param {string} path for the error messages
  * @param {unknown} cfg
- * @returns {{ok: true, keep: string[], citeStyle: string|null} | {ok: false, message: string}}
+ * @returns {{ok: true, keep: string[], citeStyle: string|null, noRefs: boolean|null} | {ok: false, message: string}}
  */
 export function parseConfig(path, cfg) {
   try {
@@ -39,7 +39,12 @@ export function parseConfig(path, cfg) {
         throw new Error(`"citeStyle" must be one of ${CITE_STYLES.join(", ")}`);
       citeStyle = cfg.citeStyle;
     }
-    return { ok: true, keep, citeStyle };
+    let noRefs = null;
+    if (cfg.noRefs !== undefined) {
+      if (typeof cfg.noRefs !== "boolean") throw new Error('"noRefs" must be a boolean');
+      noRefs = cfg.noRefs;
+    }
+    return { ok: true, keep, citeStyle, noRefs };
   } catch (e) {
     return { ok: false, message: `${path}: ${e.message}` };
   }
@@ -47,7 +52,7 @@ export function parseConfig(path, cfg) {
 
 /** Read and validate one config file; a missing file is the default, not an error. */
 function loadFile(path) {
-  if (!existsSync(path)) return { ok: true, keep: [], citeStyle: null };
+  if (!existsSync(path)) return { ok: true, keep: [], citeStyle: null, noRefs: null };
   try {
     return parseConfig(path, JSON.parse(readFileSync(path, "utf8")));
   } catch (e) {
