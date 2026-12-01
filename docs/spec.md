@@ -76,7 +76,8 @@ requires exactly one input.
 - Writes a report (stdout, and `--report <file>` as a JSON array with one object per input, refused and skipped files
   included: `refused: {code, message}`, `skipped`) per file: references, cited ids, uncited ids, dangling
   citations (must be none), ambiguous cases, the overrides applied, the remaining glued-digit sites, the publishing
-  lint, and the result of the prose check.
+  lint, and the result of the prose check. The cite-style line names how many sites each style would convert, and
+  warns when `auto` chose the style that leaves word-glued sites behind (amendment 45).
 - Is idempotent: a second run changes nothing; an already-cleaned file is detected and skipped.
 
 Exit status: 0 done or skipped; 1 refusal (empty formula, no reference list, prose drift, dangling citation, stale
@@ -139,6 +140,11 @@ flag), `--cite-style` stands where given, and `--no-refs` stands where given. Wi
 is the per-file value, then the global one, then `auto`, and `noRefs` is the per-file value, then the global
 one, then `false` (still a usage error for a pair, as with the flag). Invalid JSON or a wrong schema in
 either file is a usage error that names the file.
+
+A per-report sidecar `<slug>.args` next to the files (the slug as in the overrides sidecar) is a JSON
+object with this same schema and carries settings for that report alone: it sits between the command line
+and the per-directory configuration, and a sidecar `keep` extends the lists in the order global,
+per-directory, sidecar, `--keep` (amendment 46).
 
 ## Two exports (a content export and a doc export)
 
@@ -373,3 +379,21 @@ Found with the replay of batch 4 (the seven exports of pi-task-router's `docs/re
 44. The configuration schema gains `noRefs`, a boolean: where `true`, `apply` behaves as if `--no-refs` were
     given (per-file value, then global; a `--no-refs` flag still stands where given, and a pair still
     refuses it, as with the flag) (2026-12-01).
+
+Found while re-running the replay on the router's sixteen reports (`docs/replay.md`, delta D5):
+
+45. The report's cite-style line names the number of sites each style would convert — `word` converts the
+    word-glued sites and the tag sites, `tag` the tag sites — as
+    `cite style: tag (requested auto), 64 converted (tag 64, word 114)`. When `auto` chooses `tag` while
+    word-glued sites in range exist (the style not chosen would convert more than a quarter of what the
+    chosen one leaves), a warning line follows:
+    `warning: word would convert 50 more sites; consider --cite-style word` (the batch-4 flip that left
+    about 50 of 114 sites glued; D5). There is no warning when `word` is chosen (it converts the tag sites
+    too) or when the style was requested explicitly (2026-12-01).
+46. A per-report sidecar `<slug>.args` next to the files (the slug as in the overrides sidecar: the file name
+    with `.md` off, lower-cased, runs of other characters as `-`) is a JSON object with the configuration
+    schema and carries settings for that report alone: it sits between the command line and the per-directory
+    configuration (a flag still stands where given; a missing file is the default; a present but invalid one
+    is a usage error naming the file). A sidecar `noRefs` is a usage error for a pair, as with the flag, and
+    a sidecar `citeStyle` has no effect in a pair, as the configuration. The replay of a checkout then needs
+    no per-report flags: the sidecar travels with the files (2026-12-01).
