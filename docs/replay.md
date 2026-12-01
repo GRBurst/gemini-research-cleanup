@@ -27,6 +27,7 @@ Sidecars of this replay: pi-task-router, branch `main`, commit 6bde7d2. Tool at 
 | `frontier-model-plan-review-protocol` | differs in 9 lines | D1, D2 |
 | `llm-code-review-economics` | identical | nothing |
 | `llm-code-review-structural-variants` | identical | nothing — its delta closed by this wave (below) |
+| `llm-routing-for-coding-agents` | differs in 12 lines | D1, D2 |
 | `local-agent-harness-architecture` | identical | nothing |
 | `local-llm-agent-loops` | identical | nothing |
 | `local-llm-single-repo-architecture` | no tracked report | listed, not replayed |
