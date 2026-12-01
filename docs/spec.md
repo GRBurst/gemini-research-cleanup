@@ -65,8 +65,9 @@ requires exactly one input.
   code, or URLs.
 - Converts `[cite: a, b]` to `[^a][^b]`.
 - Rewrites the reference list to `## Works cited` with `[^n]: Title, <url>` lines (unescaping the title).
-- Removes the Markdown escapes, the bold in headings, and runs of 3+ blank lines; escapes `$` before a digit as `\$`
-  outside math. Escapes that go: `\- \+ \~ \. \: \= \! \( \[` and `word\_word` always; `\) \] \# \< \> \|` where the
+- Removes the Markdown escapes, the bold in headings, and runs of 3+ blank lines; escapes `$` before a digit
+  (a bolded digit included) as `\$` outside math; a `$<digit>` span ending in a dash is the left half of a
+  currency range (`$300–$450`), not math (amendment 43). Escapes that go: `\- \+ \~ \. \: \= \! \( \[` and `word\_word` always; `\) \] \# \< \> \|` where the
   plain character starts no Markdown or HTML: they stay for `\)` after a list number, `\]` before `(`, `\#` and `\>`
   at the start of a line, `\<` before a letter, `/`, `!` or `?`, and `\|` in a table row. Titles lose them all
   (`\_` too) but `\<` before a letter.
@@ -129,11 +130,14 @@ cannot span a formula.
 A `gdr-clean.json` next to the files holds per-file settings; a global configuration at
 `$XDG_CONFIG_HOME/gdr-clean/gdr-clean.json` (or `~/.config/gdr-clean/gdr-clean.json` when `XDG_CONFIG_HOME`
 is unset) holds settings for every file. Same schema for both: `keep`, a list of strings the citation pass
-never splits, and `citeStyle`, one of `auto`, `word`, `tag`.
+never splits, `citeStyle`, one of `auto`, `word`, `tag`, and `noRefs`, a boolean that stands for `--no-refs`
+(amendment 44).
 
 The command line always wins: `--keep` extends the configuration lists (global, then per-file, then the
-flag), and `--cite-style` stands where given. Without the flag, `citeStyle` is the per-file value, then the
-global one, then `auto`. Invalid JSON or a wrong schema in either file is a usage error that names the file.
+flag), `--cite-style` stands where given, and `--no-refs` stands where given. Without the flag, `citeStyle`
+is the per-file value, then the global one, then `auto`, and `noRefs` is the per-file value, then the global
+one, then `false` (still a usage error for a pair, as with the flag). Invalid JSON or a wrong schema in
+either file is a usage error that names the file.
 
 ## Two exports (a content export and a doc export)
 
@@ -154,7 +158,8 @@ content export is the text the doc export is about, so it decides what a glued d
   and no `extract` is needed.
 - Alignment: both files are read as token streams. A token is a math span (a `$…$` or `$$…$$` span; an
   unescaped `$` opens a span only when the next character is a `$` (display), a letter, or a digit — a digit
-  only when the span it closes holds no whitespace (a one-token number as math, as in `$0$`); the doc export
+  only when the span it closes holds no whitespace and does not end in a dash (a one-token number as math, as
+  in `$0$`, never the left half of a currency range, as in `$300–$450`); the doc export
   escapes its currency, and an escaped `$` or a `$` before any other character (the lone unit in `($)`, the
   rate in `$/MTok`) is a run; the close is the next `$` that does not sit before a digit, or the next `$$`),
   an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
@@ -356,3 +361,10 @@ Found with the replay of batch 4 (the seven exports of pi-task-router's `docs/re
     (batch 4 needed a keep entry per id) (2026-11-30).
 42. A conversion whose word is one or two letters long is listed as `name-like` with the other name-like
     conversions (`CR-Bench-v2` became `v[^2]` silently in batch 4) (2026-11-30).
+43. A `$` before a digit opens a math span (a pair's token stream, refining 20–22) only when the span it
+    closes does not end in a dash: a `$<digits>–$` span is the left half of a currency range (`$300–$450`),
+    not a one-token number, and is a run. `escapeDollars` (both modes, refining 23) masks a numeric span the
+    same way. `escapeDollars` also escapes a `$` that sits before a bolded digit (`$**450**`) (2026-12-01).
+44. The configuration schema gains `noRefs`, a boolean: where `true`, `apply` behaves as if `--no-refs` were
+    given (per-file value, then global; a `--no-refs` flag still stands where given, and a pair still
+    refuses it, as with the flag) (2026-12-01).
