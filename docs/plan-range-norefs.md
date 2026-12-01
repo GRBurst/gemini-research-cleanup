@@ -636,7 +636,7 @@ main` → HEAD `23e3f66`; re-run the suite (251 green) and start.
 - **commit**: `replay: refresh to the 16-report state (amendment 43 closes the structural-variants
   delta)`
 
-### T4 — verification, version 0.5.0, close-out (status: open)
+### T4 — verification, version 0.5.0, close-out (status: done)
 
 - **goal**: the full capped nix check loop is green over the final tree (the plan, the refreshed
   `docs/replay.md`, the README and the nix line are all tracked and seen by `leak`/`format`/`hm`); the

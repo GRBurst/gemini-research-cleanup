@@ -1,6 +1,6 @@
 {
   "name": "gemini-research-cleanup",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Clean Markdown exported from Gemini Deep Research: formula images to LaTeX, glued citations to footnotes.",
   "type": "module",
   "bin": {
