@@ -389,7 +389,9 @@ Found while re-running the replay on the router's sixteen reports (`docs/replay.
     chosen one leaves), a warning line follows:
     `warning: word would convert 50 more sites; consider --cite-style word` (the batch-4 flip that left
     about 50 of 114 sites glued; D5). There is no warning when `word` is chosen (it converts the tag sites
-    too) or when the style was requested explicitly (2026-12-01).
+    too) or when the style was requested explicitly. A pair selects no style (its line stays
+    `cite style: paired (requested paired), … converted`) and carries neither the counts nor a warning
+    (2026-12-01).
 46. A per-report sidecar `<slug>.args` next to the files (the slug as in the overrides sidecar: the file name
     with `.md` off, lower-cased, runs of other characters as `-`) is a JSON object with the configuration
     schema and carries settings for that report alone: it sits between the command line and the per-directory
