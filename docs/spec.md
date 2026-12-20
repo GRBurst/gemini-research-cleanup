@@ -167,7 +167,8 @@ content export is the text the doc export is about, so it decides what a glued d
   unescaped `$` opens a span only when the next character is a `$` (display), a letter, or a digit — a digit
   only when the span it closes holds no whitespace, does not end in a dash, and does not close with an escaped
   `$` (a one-token number as math, as in `$0$`; never a currency range, as in `$300–$450`, or a mixed-escape
-  line, as in `$300–\$**450**`); the doc export
+  line, as in `$300–\$**450**`; a `$` inside a backtick code span is code and neither opens nor closes a
+  span, amendment 47); the doc export
   escapes its currency, and an escaped `$` or a `$` before any other character (the lone unit in `($)`, the
   rate in `$/MTok`) is a run; the close is the next `$` that does not sit before a digit, or the next `$$`),
   an image reference `![][imageN]`, or a run of non-whitespace characters after removing escapes, `**` and
@@ -399,3 +400,12 @@ Found while re-running the replay on the router's sixteen reports (`docs/replay.
     is a usage error naming the file). A sidecar `noRefs` is a usage error for a pair, as with the flag, and
     a sidecar `citeStyle` has no effect in a pair, as the configuration. The replay of a checkout then needs
     no per-report flags: the sidecar travels with the files (2026-12-01).
+
+Found while cleaning a real pair (`docs/backlog.md`, item 10):
+
+47. A `$` inside a backtick code span is code, never a math delimiter (2026-12-20). The content export keeps
+    its code in backticks, so `` `$CMD $ARGS` `` is two words; the tokenizer read its two `$` as one inline
+    math span (`$CMD $`) and the pair refused as a doc run against a content math token. A code span opens
+    at an unescaped backtick run and closes at the next run of the same length (a run of another length is
+    literal text inside it); a `$` inside a span neither opens nor closes a math span. The doc export
+    escapes both its backticks and its dollars, so its stream is unchanged (property P1).

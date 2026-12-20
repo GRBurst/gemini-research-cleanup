@@ -6,6 +6,10 @@ export const PAIR_CLOSE = "\uE009";
 // never reuse their names or code points.
 export const PRIVATE_USE = /[\uE000-\uE009]/; // cleanPair and cleanDocument refuse inputs holding these
 //
+// A backtick code span is code (amendment 47): the content export keeps its code in backticks, so a `$`
+// inside one never opens or closes a math span (`$CMD $ARGS` is two words, not the formula `$CMD $`).
+// The doc export escapes both its backticks and its dollars, so its stream is unchanged (property P1).
+//
 // The walk is over {ch, off} chars, not source chars: `\x` contributes x at x's own
 // source offset for ANY escaped char, including `\$` (text.mjs's ESCAPED set does not
 // cover `$`, but the doc writes `\$8\.00` for the content's `$8.00`, and the token
@@ -37,6 +41,27 @@ export function tokenize(text) {
       chars.push({ ch: text[i + 1], off: i + 1, esc: true });
       i++;
     } else chars.push({ ch: text[i], off: i });
+  }
+  // code spans (amendment 47): an unescaped backtick run opens one, the next run of the same length
+  // closes it; a run of another length is literal text inside the open span. An escaped backtick (the
+  // doc's \`) opens nothing.
+  const inCode = new Array(chars.length).fill(false);
+  {
+    let openAt = -1;
+    let openLen = 0;
+    for (let i = 0; i < chars.length; i++) {
+      if (chars[i].ch !== "`" || chars[i].esc) continue;
+      let j = i;
+      while (j < chars.length && chars[j].ch === "`" && !chars[j].esc) j++;
+      if (openAt === -1) {
+        openAt = i;
+        openLen = j - i;
+      } else if (j - i === openLen) {
+        for (let m = openAt; m < j; m++) inCode[m] = true;
+        openAt = -1;
+      }
+      i = j - 1;
+    }
   }
   // raw line info per source offset: 1-based line number, first non-whitespace offset, raw line
   const info = new Array(n);
@@ -104,13 +129,13 @@ export function tokenize(text) {
     // $ (the doc's currency) or a $ before any other character (the lone unit in ($), the rate in
     // $/MTok) is a run (amendments 20-22). The close is the next $ not before a digit (inline) or the
     // next $$ (display); the span may hold lines (display) and keeps its inner whitespace: one token
-    if (ch === "$" && !esc) {
+    if (ch === "$" && !esc && !inCode[k]) {
       const next = k + 1 < clen ? chars[k + 1].ch : "";
       if (next === "$" || next === "{" || next === "(" || isLetter(next) || isDigit(next)) {
         const display = next === "$";
         let close = -1;
         for (let m = display ? k + 2 : k + 1; m < (display ? clen - 1 : clen); m++) {
-          if (chars[m].ch !== "$") continue;
+          if (chars[m].ch !== "$" || inCode[m]) continue; // a $ inside a code span closes nothing
           const after = m + 1 < clen ? chars[m + 1].ch : "";
           if (display ? after === "$" : !isDigit(after)) {
             // skip the candidate close: the span holds whitespace, or the closer is escaped, or the
@@ -159,12 +184,12 @@ export function tokenize(text) {
         const cp = chars[p];
         if (IMAGE_RE.test(text.slice(cp.off, cp.off + 30))) {
           found = true;
-        } else if (cp.ch === "$" && !cp.esc) {
+        } else if (cp.ch === "$" && !cp.esc && !inCode[p]) {
           const nx = p + 1 < clen ? chars[p + 1].ch : "";
           if (nx === "$" || nx === "{" || nx === "(" || isLetter(nx) || isDigit(nx)) {
             const disp = nx === "$";
             for (let m = disp ? p + 2 : p + 1; m < (disp ? clen - 1 : clen); m++) {
-              if (chars[m].ch !== "$") continue;
+              if (chars[m].ch !== "$" || inCode[m]) continue;
               const after = m + 1 < clen ? chars[m + 1].ch : "";
               if (disp ? after === "$" : !isDigit(after)) {
                 // the digit-open rule of the main loop (amendments 20-21, 43)

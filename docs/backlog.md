@@ -3,8 +3,8 @@
 Found while cleaning the seven exports of batch 4 with `gdr-clean` 0.1.0 (commit 078975e) in pi-task-router's
 `docs/research/` (its `cleanup.md`, section "Batch 4"). Items 1–5 were fixed by the cite-gaps wave (spec amendments 38–42,
 version 0.4.0), item 7 by the range-norefs wave (amendment 43, version 0.5.0), item 8 partly (amendment
-44: `noRefs` in the per-directory configuration; per-report args remain open), and item 9 by the wave-4
-replay refresh; item 6 stays open. Each fix followed the usual order: spec amendment, a failing test first. The shapes below are synthetic; the counts are from the six reports with a
+44: `noRefs` in the per-directory configuration; per-report args remain open), item 9 by the wave-4
+replay refresh, and item 10 by amendment 47; item 6 stays open. Each fix followed the usual order: spec amendment, a failing test first. The shapes below are synthetic; the counts are from the six reports with a
 reference list (about 50 hand fixes and keep entries in all).
 
 ## Citations the rules leave glued
@@ -58,3 +58,11 @@ The report lists them under "remaining glued digits", so they are findable, but 
    unchanged except that the keep list of batch 4 also fixes `FP8` and `INT4` in batch 2's two-tier report (the tracked
    report had both as citations; fixed by hand in the router). (Fixed by the wave-4 replay refresh:
    `docs/replay.md` now carries the sixteen-report state.)
+10. **A `$` pair inside a code span is read as math** (found cleaning a real pair, 2026-12-20). The content
+    export keeps its code in backticks, so `` `$CMD $ARGS` `` is two words; the tokenizer saw the two `$` as
+    one inline math span (`$CMD $`) and the pair refused as a doc run against a content math token, while the
+    doc export — which escapes its dollars — had nothing to disagree about. Of the three content exports
+    cleaned so far, five code spans hold a `$`: four are currency arithmetic (`0.15 × 1.20 × $4 − …`, where
+    the whitespace-free rule already keeps them runs) and one is this shape. Candidate: an unescaped backtick
+    run opens a code span and the next run of the same length closes it, and a `$` inside one neither opens
+    nor closes a math span. (Fixed by amendment 47.)

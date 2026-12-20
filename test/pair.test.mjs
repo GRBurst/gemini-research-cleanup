@@ -70,6 +70,27 @@ test("pair.tokenize.math: a $ before a / is currency (per-MTok rates), not a mat
   assert.deepEqual(seq(e), seq(t));
 });
 
+test("pair.tokenize.code: a $ inside a backtick span is code, never a math delimiter (amendment 47)", () => {
+  const t = tokenize("concatenated shell commands (`$CMD $ARGS` or `sh -c`) bypass filters\n");
+  assert.deepEqual(seq(t), [
+    "run:concatenated",
+    "run:shell",
+    "run:commands",
+    "run:($CMD",
+    "run:$ARGS",
+    "run:or",
+    "run:sh",
+    "run:-c)",
+    "run:bypass",
+    "run:filters",
+  ]);
+  // the doc export escapes its backticks and its dollars: the same stream (P1)
+  const e = tokenize("concatenated shell commands (\\`\\$CMD \\$ARGS\\` or \\`sh \\-c\\`) bypass filters\n");
+  assert.deepEqual(seq(e), seq(t));
+  // outside a span a $ still opens math; a span may hold a whole formula as code
+  assert.deepEqual(seq(tokenize("rate $x$ and `$y$`")), ["run:rate", "math:$x$", "run:and", "run:$y$"]);
+});
+
 test("pair.tokenize.math: a $ before a digit opens math only when closed and whitespace-free ($0$; not currency pairs) (amendment 21)", () => {
   const a = tokenize("(or $0$ when 0 output tokens are billed)");
   assert.deepEqual(seq(a), ["run:(or", "math:$0$", "run:when", "run:0", "run:output", "run:tokens", "run:are", "run:billed)"]);
