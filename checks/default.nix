@@ -8,7 +8,7 @@
   lib,
   home-manager,
 }: let
-  leak = import ./leak {inherit lib pkgs;};
+  leakLib = import ./leak {inherit lib pkgs;};
 in {
   # node --test over test/*.test.mjs (plain node, no dependencies).
   unit = pkgs.runCommand "unit" {nativeBuildInputs = [pkgs.nodejs_22];} ''
@@ -20,8 +20,8 @@ in {
     touch $out
   '';
 
-  leak = leak.check self;
-  leak-selftest = leak.selftest;
+  leak = leakLib.check self;
+  leak-selftest = leakLib.selftest;
 
   format = pkgs.runCommand "format" {nativeBuildInputs = [pkgs.alejandra];} ''
     alejandra --check ${self} 2>&1

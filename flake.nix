@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
   # Checks only: the `hm` check evaluates the Home Manager module. A consumer
-  # makes these follow its own inputs.
+  # makes it follow its own inputs.
   inputs.home-manager.url = "github:nix-community/home-manager";
   inputs.home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
